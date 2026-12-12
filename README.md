@@ -1,95 +1,53 @@
 # Cube3 — 3D Tic-Tac-Toe
 
-A full-stack 3D Tic-Tac-Toe web app.
+A 3D tic-tac-toe game that runs entirely in the browser. Play it at
+<https://xrai-studio.github.io/tic-tac-toe/>.
 
-- **Boards**: Classic 3×3×3 (27 cells · 49 winning lines) and Extended 4×4×4 (64 cells · 76 lines)
-- **Modes**: Pass-and-play 2P / 3P · AI opponent (Easy / Medium / Hard with alpha-beta pruning)
-- **3D**: react-three-fiber canvas with drag-rotate, scroll-zoom, exploded view, hover ghost preview, winning-line glow + bloom
-- **Persistence**: Google OAuth via Emergent, per-user stats, global leaderboard with filters, profile & recent-games, guest play
-- **Extras**: Undo (local games), auto-save/resume, shareable replays (`/replay/:id`), sound effects (Web Audio), dark/light theme
+- **Boards**: Classic 3×3×3 (27 cells, 49 winning lines) and Extended 4×4×4 (64 cells, 76 lines)
+- **Modes**: pass-and-play for 2 or 3 players, or an AI opponent (Easy, Medium, Hard with alpha-beta pruning)
+- **3D**: react-three-fiber canvas with drag-rotate, scroll-zoom, exploded view, hover preview and a glowing winning line
+- **Extras**: undo (local games), auto-save and resume, Daily Cube challenge, shareable replays, sound effects, dark and light themes
+
+## No backend
+
+The app started as a full-stack project (FastAPI and Express backends with sign-in). That
+backend is retired. `frontend/src/api.js` keeps the same API surface but stores your games,
+records, daily results and saved game in this browser's localStorage, and encodes a replay
+into its share link, so a shared link opens on any device with no server.
 
 ## Folder layout
 ```
-/app
-├── backend/   # FastAPI (Python 3.11)
-│   ├── server.py
-│   ├── seed.py                 # optional demo-data seeder
-│   ├── requirements.txt
-│   └── .env.example
-├── frontend/  # React 18 + react-three-fiber 8
-│   ├── src/
-│   ├── public/
-│   ├── package.json
-│   └── .env.example
-├── memory/PRD.md
-├── DEPLOYMENT_HOSTINGER.md     # full step-by-step deployment guide
-└── README.md                   # this file
+frontend/              React 18 + react-three-fiber app (Create React App + craco)
+frontend-desktop-v1/   snapshot of the earlier desktop layout (reference)
+memory/PRD.md          product notes and feature history
+macscott.json          listing for the MacScott apps catalog
 ```
 
 ## Local development
-Prerequisites: Python 3.11+, Node 20+, yarn, MongoDB (local or Atlas).
-
 ```bash
-# 1. Backend
-cd backend
-cp .env.example .env                    # edit MONGO_URL if needed
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-python seed.py                          # (optional) seed demo data
-uvicorn server:app --host 0.0.0.0 --port 8001 --reload
-
-# 2. Frontend (new terminal)
 cd frontend
-cp .env.example .env                    # set REACT_APP_BACKEND_URL=http://localhost:8001
-yarn install
-yarn start                              # http://localhost:3000
+npm ci
+npm start          # http://localhost:3000/tic-tac-toe
 ```
 
-## Production build
+## Build and deploy
 ```bash
-# Frontend — produces /app/frontend/build/ (static assets)
 cd frontend
-yarn install --frozen-lockfile
-yarn build
-
-# Backend — run with gunicorn + uvicorn workers
-cd backend
-pip install -r requirements.txt gunicorn
-gunicorn -k uvicorn.workers.UvicornWorker -w 2 -b 127.0.0.1:8001 server:app
+npm run build      # static site in frontend/build/
 ```
 
-## Deploying
+`.github/workflows/deploy.yml` builds every pull request. On a push to `main` it also
+publishes `frontend/build/` to the `gh-pages` branch, which GitHub Pages serves (Settings,
+Pages, "Deploy from a branch", branch `gh-pages`). The app uses a hash router and the
+`/tic-tac-toe` base path from `frontend/package.json`, so it needs no server rewrites.
 
-Pick the guide that matches your Hostinger plan:
-
-- **Hostinger Business / Premium / Cloud** (shared hosting with Node.js + MySQL) →  **[DEPLOYMENT_HOSTINGER_BUSINESS.md](./DEPLOYMENT_HOSTINGER_BUSINESS.md)** — uses `backend-node/` (Express + MySQL). Includes **GitHub auto-deploy** (`.github/workflows/deploy.yml`) that ships every push to `main` straight to Hostinger via SSH + rsync.
-- **Hostinger VPS** (KVM 1+) → **[DEPLOYMENT_HOSTINGER.md](./DEPLOYMENT_HOSTINGER.md)** — uses `backend/` (FastAPI + MongoDB Atlas) with nginx + systemd.
-
-Both backends expose identical `/api/*` endpoints, so the React frontend is the same regardless of which you pick.
-
-## Key routes
-| Route              | Auth?  | Description                                   |
-|--------------------|--------|-----------------------------------------------|
-| `/`                | —      | Landing page                                  |
-| `/lobby`           | —      | Pick board size + mode, start / resume match  |
-| `/play`            | —      | Active match (query: `size`, `mode`, `resume`)|
-| `/leaderboard`     | —      | Global rankings with filters                  |
-| `/profile`         | ✅     | Stats + recent games                          |
-| `/replay/:id`      | —      | Public auto-playing replay                    |
-
-## Backend endpoints (prefix: `/api`)
-| Method | Path                          | Auth |
-|--------|-------------------------------|------|
-| GET    | `/`                           | —    |
-| POST   | `/auth/session`               | —    |
-| GET    | `/auth/me`                    | ✅   |
-| POST   | `/auth/logout`                | ✅   |
-| POST   | `/games/record`               | ✅   |
-| GET    | `/games/history/{user_id}`    | —    |
-| POST   | `/games/saved`                | ✅   |
-| GET    | `/games/saved`                | ✅   |
-| DELETE | `/games/saved`                | ✅   |
-| GET    | `/users/stats/{user_id}`      | —    |
-| GET    | `/leaderboard`                | —    |
-| POST   | `/replays`                    | —    |
-| GET    | `/replays/{id}`               | —    |
+## Routes
+| Route          | Description                                    |
+|----------------|------------------------------------------------|
+| `#/`           | Landing page                                   |
+| `#/lobby`      | Pick board size and mode, start or resume      |
+| `#/play`       | Active match                                   |
+| `#/daily`      | Daily Cube challenge                           |
+| `#/leaderboard`| Records kept on this device                    |
+| `#/profile`    | Stats and recent games on this device          |
+| `#/replay/...` | Auto-playing replay from a share link          |

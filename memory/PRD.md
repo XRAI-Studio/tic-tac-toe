@@ -1,5 +1,7 @@
 # Cube3 — 3D Tic-Tac-Toe
 
+> **Status (Dec 12, 2026):** live at https://xrai-studio.github.io/tic-tac-toe/ as a backend-free static app. The FastAPI and Express backends, sign-in and Hostinger deployment described below are retired and were removed from the repo; `frontend/src/api.js` now keeps records in the browser. The notes below are the feature history.
+
 ## Original Problem Statement
 Full-stack 3D Tic-Tac-Toe web application with:
 - Two board modes: Classic 3x3x3 (27 cells, 49 lines) and Extended 4x4x4 (64 cells, 76 lines)
