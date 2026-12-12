@@ -18,7 +18,8 @@ into its share link, so a shared link opens on any device with no server.
 ## Folder layout
 ```
 frontend/              React 18 + react-three-fiber app (Create React App + craco)
-frontend-desktop-v1/   snapshot of the earlier desktop layout (reference)
+frontend-desktop-v1/   snapshot of the earlier desktop layout, kept for reference only; it
+                       still calls the removed backend and does not run on its own
 memory/PRD.md          product notes and feature history
 macscott.json          listing for the MacScott apps catalog
 ```

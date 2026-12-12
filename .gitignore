@@ -1,10 +1,6 @@
 # --- Cube3 ---
-backend-node/.env
 frontend/.env
 frontend/build/
-test_reports/
-.ruff_cache/
-.pytest_cache/
 
 # Codex review scratch file
 .codex-verdict.txt
@@ -38,12 +34,6 @@ dump.rdb
 
 # System files
 .DS_Store
-
-# Python
-__pycache__/
-*.pyc
-venv/
-.venv/
 
 # Deployment
 .vercel

@@ -90,7 +90,7 @@ export default function Daily() {
       par: config.par,
       board: myResult.final_board || Array(27).fill(null),
     });
-    const shareData = { title: "Cube3 Daily", text, url: `${window.location.origin}/daily` };
+    const shareData = { title: "Cube3 Daily", text, url: `${window.location.origin}${window.location.pathname}#/daily` };
     if (typeof navigator !== "undefined" && navigator.share
         && (typeof navigator.canShare !== "function" || navigator.canShare(shareData))) {
       try {
