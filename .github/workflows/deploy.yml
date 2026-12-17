@@ -1,83 +1,72 @@
-name: Deploy to Hostinger Business
+# Builds the static frontend on every pull request, and on main also publishes it to the
+# gh-pages branch, which GitHub Pages serves at https://xrai-studio.github.io/tic-tac-toe/
+# (the liveUrl in macscott.json). The app has no backend: records live in the browser and
+# replays are encoded in the share link (see frontend/src/api.js).
+name: Build and deploy to GitHub Pages
 
-# Triggers on every push to main; change to 'workflow_dispatch' only if you prefer manual deploys.
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
-  group: hostinger-deploy
-  cancel-in-progress: true
+  group: gh-pages-deploy-${{ github.ref }}
+  # Cancel stale pull request builds; let main deploys run one after another.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-
+    defaults:
+      run:
+        working-directory: frontend
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node 20
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
         with:
-          node-version: "20"
-          cache: "yarn"
-          cache-dependency-path: frontend/yarn.lock
-
-      # ---------------- Frontend build ----------------
-      - name: Install frontend deps
-        working-directory: frontend
-        run: yarn install --frozen-lockfile
-
-      - name: Build frontend
-        working-directory: frontend
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      # Create React App fails the build on lint warnings when CI=true; the existing
+      # react-hooks/exhaustive-deps warnings are not errors here.
+      - run: npm run build
         env:
-          REACT_APP_BACKEND_URL: ${{ secrets.REACT_APP_BACKEND_URL }}
-          WDS_SOCKET_PORT: 443
-        run: yarn build
+          CI: "false"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: frontend/build
+          retention-days: 1
 
-      # ---------------- Backend install (produces node_modules) ----------------
-      - name: Install backend deps
-        working-directory: backend-node
+  # Only this job can write to the repository, and it runs no project code.
+  deploy:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: site
+      - name: Publish to gh-pages
+        working-directory: site
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          rm -rf node_modules
-          yarn install --frozen-lockfile --production
-
-      # ---------------- Deploy via SSH + rsync ----------------
-      - name: Configure SSH
-        run: |
-          mkdir -p ~/.ssh
-          echo "${{ secrets.HOSTINGER_SSH_KEY }}" > ~/.ssh/id_ed25519
-          chmod 600 ~/.ssh/id_ed25519
-          ssh-keyscan -p ${{ secrets.HOSTINGER_SSH_PORT }} -H ${{ secrets.HOSTINGER_HOST }} >> ~/.ssh/known_hosts 2>/dev/null
-
-      - name: Upload frontend build → public_html
-        run: |
-          rsync -avz --delete \
-            -e "ssh -p ${{ secrets.HOSTINGER_SSH_PORT }} -o StrictHostKeyChecking=accept-new" \
-            --exclude '.htaccess' \
-            frontend/build/ \
-            ${{ secrets.HOSTINGER_USER }}@${{ secrets.HOSTINGER_HOST }}:${{ secrets.HOSTINGER_PUBLIC_HTML }}/
-
-      - name: Upload backend-node → application folder
-        run: |
-          rsync -avz --delete \
-            -e "ssh -p ${{ secrets.HOSTINGER_SSH_PORT }} -o StrictHostKeyChecking=accept-new" \
-            --exclude '.env' \
-            --exclude '.git' \
-            backend-node/ \
-            ${{ secrets.HOSTINGER_USER }}@${{ secrets.HOSTINGER_HOST }}:${{ secrets.HOSTINGER_APP_ROOT }}/
-
-      - name: Apply DB migrations & restart Node app
-        run: |
-          ssh -p ${{ secrets.HOSTINGER_SSH_PORT }} \
-            ${{ secrets.HOSTINGER_USER }}@${{ secrets.HOSTINGER_HOST }} \
-            "cd ${{ secrets.HOSTINGER_APP_ROOT }} && node migrate.js && mkdir -p tmp && touch tmp/restart.txt"
-
-      - name: Smoke-test the API
-        run: |
-          sleep 5
-          curl -fsSL "${{ secrets.REACT_APP_BACKEND_URL }}/api/" | grep -q "Cube3 Tic-Tac-Toe API"
-          echo "✅ Deploy succeeded"
+          touch .nojekyll
+          git init -q -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Deploy ${GITHUB_SHA::7} to GitHub Pages"
+          git push -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
