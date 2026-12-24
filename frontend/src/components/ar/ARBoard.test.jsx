@@ -9,7 +9,7 @@ jest.mock("@react-three/xr", () => {
     visibilityState: "visible",
     originReferenceSpace: { addEventListener() {}, removeEventListener() {} },
     detectedPlanes: [],
-    session: { end: mockEnd },
+    session: { end: () => mockEnd() },
   };
   const store = { getState: () => state, subscribe: () => () => {}, enterAR: async () => {} };
   return {
