@@ -5,7 +5,8 @@ A 3D tic-tac-toe game that runs entirely in the browser. Play it at
 
 - **Boards**: Classic 3×3×3 (27 cells, 49 winning lines) and Extended 4×4×4 (64 cells, 76 lines)
 - **Modes**: pass-and-play for 2 or 3 players, or an AI opponent (Easy, Medium, Hard with alpha-beta pruning)
-- **3D**: react-three-fiber canvas with drag-rotate, scroll-zoom, exploded view, hover preview and a glowing winning line
+- **3D**: react-three-fiber canvas with drag-rotate and scroll-zoom. Each level is its own see-through tray with a colour and an L-number, pieces lie on their squares, and pointing at a square names it ("Level 2 · Row 1 · Col 3") and lights its row, column and stack
+- **Level map**: every level drawn flat beside the board, for a sure answer whichever way the board is turned
 - **Extras**: undo (local games), auto-save and resume, Daily Cube challenge, shareable replays, sound effects, dark and light themes
 
 ## No backend
@@ -29,6 +30,7 @@ macscott.json          listing for the MacScott apps catalog
 cd frontend
 npm ci
 npm start          # http://localhost:3000/tic-tac-toe
+npm test           # board layout checks
 ```
 
 ## Build and deploy

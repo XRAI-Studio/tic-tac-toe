@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { useNavigate, useParams, Link } from "react-router-dom";
 import Board3D from "../components/Board3D";
 import { useReplayState } from "../game/useReplayState";
+import { useTheme } from "../contexts/ThemeContext";
 import { motion } from "framer-motion";
 import { Play as PlayIcon, Pause, RotateCcw, Home, FastForward } from "lucide-react";
 
@@ -78,6 +79,7 @@ export default function Replay() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [resetToken, setResetToken] = useState(0);
+  const { theme } = useTheme();
 
   const handleLoadError = useCallback(() => navigate("/", { replace: true }), [navigate]);
   const {
@@ -103,7 +105,9 @@ export default function Replay() {
           onPlay={() => {}}
           winningLine={isFinal ? winInfo.line : null}
           disabled={true}
-          exploded={false}
+          exploded
+          lastMove={step > 0 ? moves[step - 1]?.flat ?? null : null}
+          theme={theme}
           resetToken={resetToken}
         />
       </div>
