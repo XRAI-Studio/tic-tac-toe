@@ -32,6 +32,13 @@ let webpackConfig = {
       },
     },
   },
+  jest: {
+    configure: {
+      // three's extras and the headset libraries ship as modern modules, which the test
+      // runner has to translate first.
+      transformIgnorePatterns: ["/node_modules/(?!(three|@react-three|@pmndrs)/)"],
+    },
+  },
   webpack: {
     alias: {
       '@': path.resolve(__dirname, 'src'),
@@ -50,6 +57,14 @@ let webpackConfig = {
             '**/public/**',
         ],
       };
+
+      // @react-three/xr can load a desktop headset emulator, which this app keeps switched off
+      // (see ARBoard.jsx). Leaving it out saves shipping many megabytes nobody would load.
+      Object.assign(webpackConfig.resolve.alias, {
+        "@iwer/devui": false,
+        "@iwer/sem": false,
+        iwer: false,
+      });
 
       // Add health check plugin to webpack if enabled
       if (config.enableHealthCheck && healthPluginInstance) {

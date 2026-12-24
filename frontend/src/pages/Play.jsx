@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import Board3D from "../components/Board3D";
 import LevelMap from "../components/LevelMap";
+import ARGate from "../components/ar/ARGate";
 import { cellNotation, PLAYER_COLORS } from "../game/logic";
 import { LEVEL_TINTS } from "../game/boardLayout";
 import { useGameState } from "../game/useGameState";
@@ -9,11 +10,12 @@ import { useAuth } from "../contexts/AuthContext";
 import { useSound } from "../contexts/SoundContext";
 import { useTheme } from "../contexts/ThemeContext";
 import { useIsMobile } from "../hooks/useIsMobile";
+import { useArSupport } from "../hooks/useArSupport";
 import api from "../api";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   RefreshCw, Layers, RotateCcw, Home, Trophy, Share2, Undo2,
-  Check, Copy, Layers3, Menu, X, ListOrdered,
+  Check, Copy, Layers3, Menu, X, ListOrdered, Glasses,
 } from "lucide-react";
 
 const PLAYER_NAMES = ["Blue", "Red", "Green"];
@@ -70,9 +72,14 @@ function PlayerPanel({ N, mode, numPlayers, turn, isAI, aiThinking, difficulty, 
   );
 }
 
-function ControlsPanel({ canUndo, exploded, onResetView, onToggleExplode, onUndo, onReset }) {
+function ControlsPanel({ onEnterAR, canUndo, exploded, onResetView, onToggleExplode, onUndo, onReset }) {
   return (
     <div className="absolute top-4 right-4 z-30 flex flex-col gap-2" data-testid="controls-panel">
+      {onEnterAR && (
+        <button onClick={onEnterAR} className="glass glow-box rounded px-3 py-3 text-sm font-bold text-[#2B4FFF] flex items-center gap-2" data-testid="enter-ar-btn">
+          <Glasses className="w-4 h-4" /> Play in AR
+        </button>
+      )}
       <button onClick={onResetView} className="glass rounded px-3 py-2 text-xs text-slate-200 hover:text-[#2B4FFF] transition flex items-center gap-2" data-testid="reset-view-btn">
         <RotateCcw className="w-3.5 h-3.5" /> Reset View
       </button>
@@ -456,6 +463,14 @@ function PlayInner({ N, mode, isAI, difficulty, numPlayers, user, resume, sound,
   const [activeLevel, setActiveLevel] = useState(null);
   const [hovered, setHovered]         = useState(null);
   const { theme } = useTheme();
+  // AR: `enterAR` appears once the headset part has loaded and can be started by a press.
+  const arSupported = useArSupport();
+  const [arFailed, setArFailed]   = useState(false);
+  const [enterAR, setEnterAR]     = useState(null);
+  const [inAR, setInAR]           = useState(false);
+  const [arMessage, setArMessage] = useState(null);
+  const onArReady = useCallback((enter) => setEnterAR(() => enter), []);
+  const onArFail  = useCallback(() => { setArFailed(true); setEnterAR(null); setInAR(false); }, []);
   const tints = LEVEL_TINTS[theme] || LEVEL_TINTS.dark;
   const [sheet, setSheet]             = useState(null); // "menu" | "history" | null
 
@@ -496,6 +511,21 @@ function PlayInner({ N, mode, isAI, difficulty, numPlayers, user, resume, sound,
   const disabled = !!game.result || (isAI && game.turn === AI_ID);
   const canUndo  = !isAI && !game.result && game.history.length > 0;
   const onResetView = () => setResetToken((t) => t + 1);
+  const onEnterAR = enterAR && !arFailed
+    ? () => {
+        setArMessage(null);
+        enterAR().catch((err) => {
+          console.error("[ar] could not start:", err);
+          setArMessage("AR didn't start. Check that this site may use AR, then try again.");
+        });
+      }
+    : null;
+  const arStatus = game.result
+    ? {
+        text: game.result.draw ? "Draw" : winLabel(game.result, isAI),
+        color: game.result.draw ? "#94A3B8" : PLAYER_COLORS[game.result.winner],
+      }
+    : { text: turnIndicatorText(isAI, game.turn), color: PLAYER_COLORS[game.turn] };
   const onNewGame   = () => { game.reset(); setResetToken((t) => t + 1); setSheet(null); };
 
   return (
@@ -516,8 +546,34 @@ function PlayInner({ N, mode, isAI, difficulty, numPlayers, user, resume, sound,
           hovered={hovered}
           onHover={setHovered}
           covered={isMobile ? MOBILE_COVERED : undefined}
+          paused={inAR}
         />
       </div>
+
+      {arSupported && (
+        <ARGate
+          scene={{
+            N, board: game.board, currentPlayer: currentPlayer ?? 0, onPlay: game.play, winningLine,
+            disabled, exploded, activeLevel, lastMove, hovered, onHover: setHovered,
+          }}
+          panel={{
+            status: arStatus,
+            hint: game.history.length < numPlayers ? "Pinch a square to play. Grab the bar to move the board." : null,
+            canUndo, exploded,
+            onUndo: game.undo,
+            onToggleExplode: () => setExploded((x) => !x),
+            onNewGame,
+          }}
+          onReady={onArReady}
+          onPresenting={setInAR}
+          onFail={onArFail}
+        />
+      )}
+      {arMessage && (
+        <div className="absolute top-16 left-1/2 -translate-x-1/2 z-40 glass rounded px-4 py-2 text-sm text-white" role="alert" data-testid="ar-message">
+          {arMessage}
+        </div>
+      )}
 
       {/* Desktop HUD */}
       {!isMobile && (
@@ -534,6 +590,7 @@ function PlayInner({ N, mode, isAI, difficulty, numPlayers, user, resume, sound,
             />
           </div>
           <ControlsPanel
+            onEnterAR={onEnterAR}
             canUndo={canUndo} exploded={exploded}
             onResetView={onResetView}
             onToggleExplode={() => setExploded((x) => !x)}
@@ -581,6 +638,11 @@ function PlayInner({ N, mode, isAI, difficulty, numPlayers, user, resume, sound,
               <div className="text-slate-500">{N}×{N}×{N} · {mode.replace("_", " ")}</div>
             </div>
             <div className="mt-4 grid grid-cols-2 gap-2">
+              {onEnterAR && (
+                <button onClick={onEnterAR} className="tap-target col-span-2 rounded border border-[#2B4FFF] text-[#2B4FFF] flex items-center justify-center gap-2 text-xs font-heading uppercase tracking-wider" data-testid="m-enter-ar-btn">
+                  <Glasses className="w-4 h-4" /> Play in AR
+                </button>
+              )}
               <button onClick={() => { setExploded((x) => !x); setSheet(null); }} className={`tap-target rounded border transition flex items-center justify-center gap-2 text-xs font-heading uppercase tracking-wider ${exploded ? "text-[#2B4FFF] border-[#2B4FFF]/60 bg-[#2B4FFF]/10" : "text-slate-200 border-[#2B4FFF]/20"}`} data-testid="m-explode-toggle-btn">
                 <Layers className="w-4 h-4" /> {exploded ? "Stack levels" : "Spread levels"}
               </button>

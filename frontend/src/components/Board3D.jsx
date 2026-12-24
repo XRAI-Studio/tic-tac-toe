@@ -30,9 +30,10 @@ function FramedCamera({ N, resetToken, covered }) {
   return null;
 }
 
-export default function Board3D({ N, resetToken, covered = NOTHING_COVERED, ...scene }) {
+export default function Board3D({ N, resetToken, covered = NOTHING_COVERED, paused = false, ...scene }) {
   return (
     <Canvas
+      frameloop={paused ? "never" : "always"}
       dpr={[1, 2]}
       gl={{ antialias: true, alpha: true }}
       style={{ width: "100%", height: "100%", background: "transparent", touchAction: "none" }}

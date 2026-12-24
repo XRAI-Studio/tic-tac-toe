@@ -37,7 +37,7 @@ function tileLook({ value, guide, isWinning, tint }) {
 }
 
 const Cell = memo(function Cell({
-  N, flat, value, currentPlayer, guide, isWinning, isLast, dim, faded, disabled, tint, onPick, onEnter, onLeave,
+  N, flat, value, currentPlayer, guide, isWinning, isLast, dim, faded, disabled, tint, pickOn, onPick, onEnter, onLeave,
 }) {
   const { step, tile, mark } = boardSpec(N);
   const { x, z } = tileCenter(N, Math.floor(flat / N) % N, flat % N);
@@ -55,7 +55,8 @@ const Cell = memo(function Cell({
           position={[0, hitHeight / 2, 0]}
           onPointerOver={(e) => { e.stopPropagation(); onEnter(flat, e.pointerId); }}
           onPointerOut={(e) => onLeave(flat, e.pointerId)}
-          onClick={(e) => { e.stopPropagation(); onPick(flat, e); }}
+          onClick={pickOn === "click" ? (e) => { e.stopPropagation(); onPick(flat, e); } : undefined}
+          onPointerDown={pickOn === "press" ? (e) => { e.stopPropagation(); onPick(flat, e); } : undefined}
         >
           <boxGeometry args={[step * 0.98, hitHeight, step * 0.98]} />
         </mesh>
@@ -145,11 +146,12 @@ function WinLine({ N, cells, color, spread, anchor }) {
  * that names the tile being pointed at. Needs lights and a camera from whoever draws it.
  *
  * hovered / onHover are optional: pass a state value and its setter to share the pointed-at
- * cell with other views.
+ * cell with other views. pickOn "press" places a piece the moment a pinch starts, for headsets,
+ * where a hand drifts too much for a press and release to land on the same tile.
  */
 export default function BoardScene({
   N, board, currentPlayer, onPlay, winningLine, disabled, exploded, activeLevel = null, lastMove = null,
-  theme = "dark", anchor = "center", hovered: hoveredProp, onHover: onHoverProp,
+  theme = "dark", anchor = "center", pickOn = "click", hovered: hoveredProp, onHover: onHoverProp,
 }) {
   const [ownHover, setOwnHover] = useState(null);
   const setHovered = onHoverProp || setOwnHover;
@@ -229,6 +231,7 @@ export default function BoardScene({
                   faded={!!winningLine && !winSet.has(flat)}
                   disabled={disabled}
                   tint={tints[l]}
+                  pickOn={pickOn}
                   onPick={onPick}
                   onEnter={onEnter}
                   onLeave={onLeave}
