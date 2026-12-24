@@ -3,8 +3,11 @@ import { PLAYER_COLORS } from "../../game/logic";
 /** Lit from outside with only a little glow of their own: a fully glowing shape has no light
  *  and dark sides, which is what made near and far marks look the same. */
 function MarkMaterial({ color, opacity, glow }) {
+  // A new material when fading starts or stops: three fixes "solid or see-through" when it
+  // first builds one, so changing it later would be ignored.
   return (
     <meshStandardMaterial
+      key={opacity < 1 ? "faded" : "solid"}
       color={color}
       emissive={color}
       emissiveIntensity={glow}

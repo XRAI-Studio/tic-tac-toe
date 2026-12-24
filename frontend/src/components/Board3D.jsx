@@ -51,7 +51,7 @@ export default function Board3D({ N, resetToken, covered = NOTHING_COVERED, ...s
         panSpeed={0.4}
         noPan={false}
         minDistance={4}
-        maxDistance={30}
+        maxDistance={45}
         dynamicDampingFactor={0.15}
         staticMoving={false}
       />
