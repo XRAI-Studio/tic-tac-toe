@@ -1,0 +1,111 @@
+import ReactThreeTestRenderer from "@react-three/test-renderer";
+import { useState } from "react";
+import { emptyBoard, idx } from "../../game/logic";
+import { cellName } from "../../game/boardLayout";
+import BoardScene from "./BoardScene";
+
+// The test page has no real canvas to draw labels on, so record what they say instead.
+const mockLabels = new Set();
+jest.mock("./Label", () => ({
+  LabelSprite: ({ text }) => { mockLabels.add(text); return null; },
+  LabelPlate: () => null,
+}));
+
+const hitBoxes = (r) =>
+  r.scene.findAll((n) => n.type === "Mesh" && n.instance.visible === false);
+
+function Harness({ N, board, onPlay, pickOn, ...rest }) {
+  const [hovered, setHovered] = useState(null);
+  return (
+    <BoardScene
+      N={N} board={board} currentPlayer={0} onPlay={onPlay} winningLine={null} exploded
+      pickOn={pickOn} hovered={hovered} onHover={setHovered} {...rest}
+    />
+  );
+}
+
+beforeEach(() => mockLabels.clear());
+
+test.each([3, 4])("pressing a square on a %i-level board plays that square", async (N) => {
+  const onPlay = jest.fn();
+  const r = await ReactThreeTestRenderer.create(<Harness N={N} board={emptyBoard(N)} onPlay={onPlay} />);
+  const boxes = hitBoxes(r);
+  expect(boxes).toHaveLength(N ** 3);
+
+  const flat = idx(N, 1, 0, 2);
+  await r.fireEvent(boxes[flat], "click", { pointerId: 1 });
+  expect(onPlay).toHaveBeenCalledTimes(1);
+  expect(onPlay).toHaveBeenCalledWith(flat);
+  await r.unmount();
+});
+
+test("a finger tap plays a square, a slide or a second finger does not", async () => {
+  const onPlay = jest.fn();
+  const r = await ReactThreeTestRenderer.create(<Harness N={3} board={emptyBoard(3)} onPlay={onPlay} />);
+  const finger = async (from, to, isPrimary = true) => {
+    const at = (type, x) => ({ pointerId: 1, nativeEvent: { type, pointerType: "touch", isPrimary, clientX: x, clientY: 0 } });
+    await r.fireEvent(hitBoxes(r)[7], "pointerDown", at("pointerdown", from));
+    await r.fireEvent(hitBoxes(r)[7], "pointerUp", at("pointerup", to));
+  };
+  await finger(100, 140);
+  await finger(100, 100, false);
+  expect(onPlay).not.toHaveBeenCalled();
+  await finger(100, 103);
+  expect(onPlay).toHaveBeenCalledTimes(1);
+  expect(onPlay).toHaveBeenCalledWith(7);
+  await r.unmount();
+});
+
+test("a taken square, or a finished game, cannot be played", async () => {
+  const onPlay = jest.fn();
+  const board = emptyBoard(3);
+  board[4] = 1;
+  const r = await ReactThreeTestRenderer.create(<Harness N={3} board={board} onPlay={onPlay} />);
+  await r.fireEvent(hitBoxes(r)[4], "click", { pointerId: 1 });
+  await r.update(<Harness N={3} board={board} onPlay={onPlay} disabled />);
+  await r.fireEvent(hitBoxes(r)[5], "click", { pointerId: 1 });
+  expect(onPlay).not.toHaveBeenCalled();
+  await r.unmount();
+});
+
+test("pointing at a square names it, and only that pointer's leaving clears it", async () => {
+  const r = await ReactThreeTestRenderer.create(<Harness N={3} board={emptyBoard(3)} onPlay={() => {}} />);
+  const flat = idx(3, 1, 0, 2);
+  const name = cellName(3, flat);
+  await r.fireEvent(hitBoxes(r)[flat], "pointerOver", { pointerId: 1 });
+  expect(mockLabels.has(name)).toBe(true);
+
+  mockLabels.clear();
+  await r.fireEvent(hitBoxes(r)[flat], "pointerOut", { pointerId: 2 }); // the other hand
+  await r.update(<Harness N={3} board={emptyBoard(3)} onPlay={() => {}} />);
+  expect(mockLabels.has(name)).toBe(true);
+
+  await r.fireEvent(hitBoxes(r)[flat], "pointerOut", { pointerId: 1 });
+  mockLabels.clear();
+  await r.update(<Harness N={3} board={emptyBoard(3)} onPlay={() => {}} />);
+  expect(mockLabels.has(name)).toBe(false);
+  await r.unmount();
+});
+
+test("focusing a level leaves only that level's squares to press", async () => {
+  const r = await ReactThreeTestRenderer.create(
+    <Harness N={3} board={emptyBoard(3)} onPlay={() => {}} activeLevel={2} />
+  );
+  expect(hitBoxes(r)).toHaveLength(9);
+  await r.unmount();
+});
+
+test("draws a won game and the levels gliding apart", async () => {
+  const board = emptyBoard(3);
+  [0, 13, 26].forEach((f) => { board[f] = 1; });
+  board[1] = 0;
+  board[2] = 2;
+  const r = await ReactThreeTestRenderer.create(
+    <Harness N={3} board={board} onPlay={() => {}} winningLine={[0, 13, 26]} lastMove={26} disabled />
+  );
+  await r.advanceFrames(30, 0.016);
+  expect(r.scene.findAll((n) => n.instance.geometry?.type === "TubeGeometry")).toHaveLength(1);
+  expect(r.scene.findAll((n) => n.instance.geometry?.type === "TorusGeometry")).toHaveLength(3);
+  expect(r.scene.findAll((n) => n.instance.geometry?.type === "ConeGeometry")).toHaveLength(1);
+  await r.unmount();
+});

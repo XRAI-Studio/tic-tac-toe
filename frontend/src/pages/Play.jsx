@@ -1,20 +1,27 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import Board3D from "../components/Board3D";
+import LevelMap from "../components/LevelMap";
+import ARGate from "../components/ar/ARGate";
 import { cellNotation, PLAYER_COLORS } from "../game/logic";
+import { LEVEL_TINTS } from "../game/boardLayout";
 import { useGameState } from "../game/useGameState";
 import { useAuth } from "../contexts/AuthContext";
 import { useSound } from "../contexts/SoundContext";
+import { useTheme } from "../contexts/ThemeContext";
 import { useIsMobile } from "../hooks/useIsMobile";
+import { useArSupport } from "../hooks/useArSupport";
 import api from "../api";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   RefreshCw, Layers, RotateCcw, Home, Trophy, Share2, Undo2,
-  Check, Copy, Layers3, Menu, X, ListOrdered,
+  Check, Copy, Layers3, Menu, X, ListOrdered, Glasses,
 } from "lucide-react";
 
 const PLAYER_NAMES = ["Blue", "Red", "Green"];
 const MARK_SYMBOL  = ["╳", "⚫", "▲"];
+// Pixels of the phone layout hidden behind its top bar and its level/action bars.
+const MOBILE_COVERED = { top: 52, bottom: 190 };
 const HUMAN_ID = 0;
 const AI_ID    = 1;
 
@@ -34,7 +41,7 @@ function statusForPlayer(active, aiThinking, p) {
 
 function PlayerPanel({ N, mode, numPlayers, turn, isAI, aiThinking, difficulty, result }) {
   return (
-    <div className="absolute top-4 left-4 z-30 glass rounded-lg p-4 w-[260px] max-w-[80vw]" data-testid="player-panel">
+    <div className="glass rounded-lg p-4 w-[260px] max-w-[80vw]" data-testid="player-panel">
       <div className="flex items-center justify-between mb-3">
         <div className="text-[10px] tracking-[0.3em] uppercase text-[#2B4FFF]">Match</div>
         <div className="font-mono text-[10px] text-slate-400">{N}×{N}×{N} · {mode.replace("_", " ")}</div>
@@ -65,14 +72,19 @@ function PlayerPanel({ N, mode, numPlayers, turn, isAI, aiThinking, difficulty, 
   );
 }
 
-function ControlsPanel({ canUndo, exploded, onResetView, onToggleExplode, onUndo, onReset }) {
+function ControlsPanel({ onEnterAR, canUndo, exploded, onResetView, onToggleExplode, onUndo, onReset }) {
   return (
     <div className="absolute top-4 right-4 z-30 flex flex-col gap-2" data-testid="controls-panel">
+      {onEnterAR && (
+        <button onClick={onEnterAR} className="glass glow-box rounded px-3 py-3 text-sm font-bold text-[#2B4FFF] flex items-center gap-2" data-testid="enter-ar-btn">
+          <Glasses className="w-4 h-4" /> Play in AR
+        </button>
+      )}
       <button onClick={onResetView} className="glass rounded px-3 py-2 text-xs text-slate-200 hover:text-[#2B4FFF] transition flex items-center gap-2" data-testid="reset-view-btn">
         <RotateCcw className="w-3.5 h-3.5" /> Reset View
       </button>
       <button onClick={onToggleExplode} className={`glass rounded px-3 py-2 text-xs hover:text-[#2B4FFF] transition flex items-center gap-2 ${exploded ? "text-[#2B4FFF]" : "text-slate-200"}`} data-testid="explode-toggle-btn">
-        <Layers className="w-3.5 h-3.5" /> {exploded ? "Collapse" : "Exploded"}
+        <Layers className="w-3.5 h-3.5" /> {exploded ? "Stack levels" : "Spread levels"}
       </button>
       <button
         onClick={onUndo}
@@ -92,7 +104,7 @@ function ControlsPanel({ canUndo, exploded, onResetView, onToggleExplode, onUndo
   );
 }
 
-function HistoryPanel({ history, N }) {
+function HistoryPanel({ history, N, onHover }) {
   return (
     <div className="absolute bottom-4 right-4 z-30 glass rounded-lg p-3 w-[260px] max-w-[80vw] max-h-[260px] flex flex-col" data-testid="history-panel">
       <div className="flex items-center justify-between mb-2">
@@ -104,7 +116,13 @@ function HistoryPanel({ history, N }) {
         {history.map((m, i) => {
           const notation = cellNotation(N, m.flat);
           return (
-            <div key={`move-${i}-${m.flat}`} className="flex items-center justify-between text-xs font-mono" data-testid={`move-${i}`}>
+            <div
+              key={`move-${i}-${m.flat}`}
+              className="flex items-center justify-between text-xs font-mono rounded px-1 hover:bg-[#2B4FFF]/15"
+              onMouseEnter={() => onHover(m.flat)}
+              onMouseLeave={() => onHover(null)}
+              data-testid={`move-${i}`}
+            >
               <span className="text-slate-500">#{i + 1}</span>
               <span style={{ color: PLAYER_COLORS[m.player] }}>{MARK_SYMBOL[m.player]}</span>
               <span className="text-slate-300">{notation.label}</span>
@@ -116,42 +134,46 @@ function HistoryPanel({ history, N }) {
   );
 }
 
-function LevelPicker({ N, activeLevel, onChange }) {
-  const levels = Array.from({ length: N }, (_, i) => i);
+function LevelPicker({ N, activeLevel, onChange, tints, board, hovered, lastMove, winningLine }) {
+  // Top level first, matching how the board is stacked on screen.
+  const levels = Array.from({ length: N }, (_, i) => N - 1 - i);
   return (
-    <div className="absolute top-[168px] left-4 z-30 glass rounded-lg p-3 flex flex-col gap-2" data-testid="level-picker">
+    <div className="glass rounded-lg p-3 flex flex-col gap-2 w-fit" data-testid="level-picker">
       <div className="text-[10px] tracking-[0.3em] uppercase text-[#2B4FFF] flex items-center gap-1.5">
-        <Layers3 className="w-3 h-3" /> Level
+        <Layers3 className="w-3 h-3" /> Level map
       </div>
       <div className="flex flex-col gap-1">
-        <button
-          onClick={() => onChange(null)}
-          data-testid="level-all-btn"
-          className={`px-3 py-1 rounded text-[11px] font-heading uppercase tracking-wider transition-all text-left ${
-            activeLevel === null
-              ? "text-[#2B4FFF] border border-[#2B4FFF]/60 bg-[#2B4FFF]/10"
-              : "text-slate-300 border border-[#2B4FFF]/15 hover:border-[#2B4FFF]/40"
-          }`}
-        >
-          All <span className="text-[9px] text-slate-500 ml-1">(0)</span>
-        </button>
         {levels.map((L) => (
           <button
             key={`lvl-${L}`}
-            onClick={() => onChange(L)}
+            onClick={() => onChange(activeLevel === L ? null : L)}
             data-testid={`level-${L}-btn`}
-            className={`px-3 py-1 rounded text-[11px] font-heading uppercase tracking-wider transition-all text-left ${
-              activeLevel === L
-                ? "text-[#2B4FFF] border border-[#2B4FFF]/60 bg-[#2B4FFF]/10"
-                : "text-slate-300 border border-[#2B4FFF]/15 hover:border-[#2B4FFF]/40"
-            }`}
+            aria-pressed={activeLevel === L}
+            className="px-2 py-1.5 rounded border transition-all flex items-center gap-3"
+            style={{
+              color: tints[L],
+              borderColor: activeLevel === L ? tints[L] : "rgba(43,79,255,0.15)",
+              background: activeLevel === L ? "rgba(43,79,255,0.1)" : "transparent",
+            }}
           >
-            L{L + 1} <span className="text-[9px] text-slate-500 ml-1">({L + 1})</span>
+            <span className="font-hud text-xs w-6 text-left">L{L + 1}</span>
+            <LevelMap N={N} level={L} board={board} hovered={hovered} lastMove={lastMove} winningLine={winningLine} cell={N === 3 ? 14 : 11} />
           </button>
         ))}
+        <button
+          onClick={() => onChange(null)}
+          data-testid="level-all-btn"
+          className={`px-2 py-1 rounded text-[11px] font-heading uppercase tracking-wider transition-all text-left border ${
+            activeLevel === null
+              ? "text-[#2B4FFF] border-[#2B4FFF]/60 bg-[#2B4FFF]/10"
+              : "text-slate-300 border-[#2B4FFF]/15 hover:border-[#2B4FFF]/40"
+          }`}
+        >
+          All levels
+        </button>
       </div>
       <div className="text-[9px] text-slate-500 font-mono leading-tight pt-1 border-t border-[#2B4FFF]/10 max-w-[140px]">
-        Drag to rotate 3-axis · Scroll to zoom · Pick a level to click inner cells
+        Drag to turn · Scroll to zoom · Keys 1-{N} focus a level, 0 shows all
       </div>
     </div>
   );
@@ -203,7 +225,7 @@ function MobileTopBar({ numPlayers, turn, isAI, aiThinking, difficulty, result, 
   );
 }
 
-function MobileBottomBar({ N, activeLevel, setActiveLevel, canUndo, onUndo, onResetView, onShowHistory, historyCount }) {
+function MobileBottomBar({ N, activeLevel, setActiveLevel, canUndo, onUndo, onResetView, onShowHistory, historyCount, tints, board, hovered, lastMove, winningLine }) {
   const levels = Array.from({ length: N }, (_, i) => i);
   return (
     <div
@@ -228,11 +250,16 @@ function MobileBottomBar({ N, activeLevel, setActiveLevel, canUndo, onUndo, onRe
             key={`ml-${L}`}
             onClick={() => setActiveLevel(L)}
             data-testid={`m-level-${L}-btn`}
-            className={`tap-target px-3 rounded text-[11px] font-heading uppercase tracking-wider flex-shrink-0 transition-all ${
-              activeLevel === L ? "text-[#2B4FFF] border border-[#2B4FFF]/60 bg-[#2B4FFF]/10" : "text-slate-300 border border-[#2B4FFF]/20"
-            }`}
+            aria-pressed={activeLevel === L}
+            className="tap-target px-2 py-1 rounded flex-shrink-0 transition-all border flex items-center gap-1.5"
+            style={{
+              color: tints[L],
+              borderColor: activeLevel === L ? tints[L] : "rgba(43,79,255,0.2)",
+              background: activeLevel === L ? "rgba(43,79,255,0.1)" : "transparent",
+            }}
           >
-            L{L + 1}
+            <span className="font-hud text-[11px]">L{L + 1}</span>
+            <LevelMap N={N} level={L} board={board} hovered={hovered} lastMove={lastMove} winningLine={winningLine} cell={N === 3 ? 10 : 8} />
           </button>
         ))}
       </div>
@@ -431,9 +458,20 @@ function PlayInner({ N, mode, isAI, difficulty, numPlayers, user, resume, sound,
     N, mode, isAI, difficulty, numPlayers, user, resume, sound,
     presetMoves: dailyConfig?.starting_moves,
   });
-  const [exploded, setExploded]       = useState(false);
+  const [exploded, setExploded]       = useState(true);
   const [resetToken, setResetToken]   = useState(0);
   const [activeLevel, setActiveLevel] = useState(null);
+  const [hovered, setHovered]         = useState(null);
+  const { theme } = useTheme();
+  // AR: `enterAR` appears once the headset part has loaded and can be started by a press.
+  const arSupported = useArSupport();
+  const [arFailed, setArFailed]   = useState(false);
+  const [enterAR, setEnterAR]     = useState(null);
+  const [inAR, setInAR]           = useState(false);
+  const [arMessage, setArMessage] = useState(null);
+  const onArReady = useCallback((enter) => setEnterAR(() => enter), []);
+  const onArFail  = useCallback(() => { setArFailed(true); setEnterAR(null); setInAR(false); }, []);
+  const tints = LEVEL_TINTS[theme] || LEVEL_TINTS.dark;
   const [sheet, setSheet]             = useState(null); // "menu" | "history" | null
 
   const [dailySubmitted, setDailySubmitted] = useState(false);
@@ -468,9 +506,26 @@ function PlayInner({ N, mode, isAI, difficulty, numPlayers, user, resume, sound,
   }, [N]);
 
   const currentPlayer = game.result ? null : game.turn;
+  const lastMove = game.history.length ? game.history[game.history.length - 1].flat : null;
+  const winningLine = game.result?.line || null;
   const disabled = !!game.result || (isAI && game.turn === AI_ID);
   const canUndo  = !isAI && !game.result && game.history.length > 0;
   const onResetView = () => setResetToken((t) => t + 1);
+  const onEnterAR = enterAR && !arFailed
+    ? () => {
+        setArMessage(null);
+        enterAR().catch((err) => {
+          console.error("[ar] could not start:", err);
+          setArMessage("AR didn't start. Check that this site may use AR, then try again.");
+        });
+      }
+    : null;
+  const arStatus = game.result
+    ? {
+        text: game.result.draw ? "Draw" : winLabel(game.result, isAI),
+        color: game.result.draw ? "#94A3B8" : PLAYER_COLORS[game.result.winner],
+      }
+    : { text: turnIndicatorText(isAI, game.turn), color: PLAYER_COLORS[game.turn] };
   const onNewGame   = () => { game.reset(); setResetToken((t) => t + 1); setSheet(null); };
 
   return (
@@ -481,31 +536,69 @@ function PlayInner({ N, mode, isAI, difficulty, numPlayers, user, resume, sound,
           board={game.board}
           currentPlayer={currentPlayer ?? 0}
           onPlay={game.play}
-          winningLine={game.result?.line || null}
+          winningLine={winningLine}
           disabled={disabled}
           exploded={exploded}
           resetToken={resetToken}
           activeLevel={activeLevel}
+          lastMove={lastMove}
+          theme={theme}
+          hovered={hovered}
+          onHover={setHovered}
+          covered={isMobile ? MOBILE_COVERED : undefined}
+          paused={inAR}
         />
       </div>
+
+      {arSupported && (
+        <ARGate
+          scene={{
+            N, board: game.board, currentPlayer: currentPlayer ?? 0, onPlay: game.play, winningLine,
+            disabled, exploded, lastMove, hovered, onHover: setHovered,
+            activeLevel: null, // the AR panel has no level picker, so a focus must not follow you in
+          }}
+          panel={{
+            status: arStatus,
+            hint: game.history.length < numPlayers ? "Pinch a square to play. Grab the bar to move the board." : null,
+            canUndo, exploded,
+            onUndo: game.undo,
+            onToggleExplode: () => setExploded((x) => !x),
+            onNewGame,
+          }}
+          onReady={onArReady}
+          onPresenting={setInAR}
+          onFail={onArFail}
+        />
+      )}
+      {arMessage && (
+        <div className="absolute top-16 left-1/2 -translate-x-1/2 z-40 glass rounded px-4 py-2 text-sm text-white" role="alert" data-testid="ar-message">
+          {arMessage}
+        </div>
+      )}
 
       {/* Desktop HUD */}
       {!isMobile && (
         <>
-          <PlayerPanel
-            N={N} mode={mode} numPlayers={numPlayers}
-            turn={game.turn} isAI={isAI} aiThinking={game.aiThinking}
-            difficulty={difficulty} result={game.result}
-          />
-          <LevelPicker N={N} activeLevel={activeLevel} onChange={setActiveLevel} />
+          <div className="absolute top-4 left-4 z-30 flex flex-col gap-2 pointer-events-none [&>*]:pointer-events-auto">
+            <PlayerPanel
+              N={N} mode={mode} numPlayers={numPlayers}
+              turn={game.turn} isAI={isAI} aiThinking={game.aiThinking}
+              difficulty={difficulty} result={game.result}
+            />
+            <LevelPicker
+              N={N} activeLevel={activeLevel} onChange={setActiveLevel} tints={tints}
+              board={game.board} hovered={hovered} lastMove={lastMove} winningLine={winningLine}
+            />
+          </div>
           <ControlsPanel
+            onEnterAR={onEnterAR}
             canUndo={canUndo} exploded={exploded}
             onResetView={onResetView}
             onToggleExplode={() => setExploded((x) => !x)}
             onUndo={game.undo}
             onReset={onNewGame}
           />
-          <HistoryPanel history={game.history} N={N} />
+          <HistoryPanel history={game.history} N={N} onHover={setHovered} />
           {!game.result && (
             <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-30 glass rounded-full px-5 py-2 flex items-center gap-3" data-testid="turn-indicator">
               <span className="font-hud text-xl" style={{ color: PLAYER_COLORS[game.turn], textShadow: `0 0 12px ${PLAYER_COLORS[game.turn]}` }}>{MARK_SYMBOL[game.turn]}</span>
@@ -534,6 +627,11 @@ function PlayInner({ N, mode, isAI, difficulty, numPlayers, user, resume, sound,
             onResetView={onResetView}
             onShowHistory={() => setSheet("history")}
             historyCount={game.history.length}
+            tints={tints}
+            board={game.board}
+            hovered={hovered}
+            lastMove={lastMove}
+            winningLine={winningLine}
           />
 
           <MobileSheet open={sheet === "menu"} onClose={() => setSheet(null)} title="Menu">
@@ -541,8 +639,13 @@ function PlayInner({ N, mode, isAI, difficulty, numPlayers, user, resume, sound,
               <div className="text-slate-500">{N}×{N}×{N} · {mode.replace("_", " ")}</div>
             </div>
             <div className="mt-4 grid grid-cols-2 gap-2">
+              {onEnterAR && (
+                <button onClick={onEnterAR} className="tap-target col-span-2 rounded border border-[#2B4FFF] text-[#2B4FFF] flex items-center justify-center gap-2 text-xs font-heading uppercase tracking-wider" data-testid="m-enter-ar-btn">
+                  <Glasses className="w-4 h-4" /> Play in AR
+                </button>
+              )}
               <button onClick={() => { setExploded((x) => !x); setSheet(null); }} className={`tap-target rounded border transition flex items-center justify-center gap-2 text-xs font-heading uppercase tracking-wider ${exploded ? "text-[#2B4FFF] border-[#2B4FFF]/60 bg-[#2B4FFF]/10" : "text-slate-200 border-[#2B4FFF]/20"}`} data-testid="m-explode-toggle-btn">
-                <Layers className="w-4 h-4" /> {exploded ? "Collapse" : "Exploded"}
+                <Layers className="w-4 h-4" /> {exploded ? "Stack levels" : "Spread levels"}
               </button>
               <button onClick={onNewGame} className="tap-target rounded border border-[#2B4FFF]/20 text-slate-200 hover:text-[#2B4FFF] transition flex items-center justify-center gap-2 text-xs font-heading uppercase tracking-wider" data-testid="m-new-game-btn">
                 <RefreshCw className="w-4 h-4" /> New Game

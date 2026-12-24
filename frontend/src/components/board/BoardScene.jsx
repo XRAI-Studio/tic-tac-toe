@@ -1,0 +1,290 @@
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useFrame } from "@react-three/fiber";
+import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { PLAYER_COLORS } from "../../game/logic";
+import {
+  LEVEL_INK, LEVEL_TINTS, TILE_THICKNESS, boardSpec, cellName, guideFor, levelY, markCenterY, tileCenter, traySize,
+} from "../../game/boardLayout";
+import { LabelSprite } from "./Label";
+import Mark from "./Mark";
+
+const noRaycast = () => null;
+
+/** The lines of one level's grid, merged into a single shape so a level costs one draw. */
+function buildGridGeometry(N) {
+  const { step } = boardSpec(N);
+  const size = traySize(N);
+  const parts = [];
+  for (let i = 0; i <= N; i++) {
+    const at = -size / 2 + i * step;
+    const w = i === 0 || i === N ? 0.055 : 0.022;
+    parts.push(new THREE.BoxGeometry(size + 0.055, w, w).translate(0, 0, at));
+    parts.push(new THREE.BoxGeometry(w, w, size + 0.055).translate(at, 0, 0));
+  }
+  const merged = mergeGeometries(parts);
+  parts.forEach((p) => p.dispose());
+  return merged;
+}
+
+function tileLook({ value, guide, isWinning, tint }) {
+  if (isWinning) return { color: PLAYER_COLORS[value], opacity: 0.6 };
+  if (guide === "target") return { color: tint, opacity: 0.55 };
+  if (guide === "stack") return { color: tint, opacity: 0.3 };
+  if (guide === "cross") return { color: tint, opacity: 0.16 };
+  if (value !== null) return { color: PLAYER_COLORS[value], opacity: 0.26 };
+  return null;
+}
+
+const Cell = memo(function Cell({
+  N, flat, value, currentPlayer, guide, isWinning, isLast, dim, faded, disabled, tint, pickOn, onPick, onTouch, onEnter, onLeave,
+}) {
+  const { step, tile, mark } = boardSpec(N);
+  const { x, z } = tileCenter(N, Math.floor(flat / N) % N, flat % N);
+  const look = tileLook({ value, guide, isWinning, tint });
+  const hitHeight = step * 0.5;
+  const ghost = value === null && guide === "target" && !disabled;
+
+  return (
+    <group position={[x, 0, z]}>
+      {/* The part you point at: a low, unseen block on the tile. It is far shorter than the
+          gap to the next level, so a level never blocks aim at the one behind it. */}
+      {!dim && (
+        <mesh
+          visible={false}
+          position={[0, hitHeight / 2, 0]}
+          onPointerOver={(e) => { e.stopPropagation(); onEnter(flat, e.pointerId); }}
+          onPointerOut={(e) => onLeave(flat, e.pointerId)}
+          onClick={pickOn === "click" ? (e) => { e.stopPropagation(); onPick(flat, e); } : undefined}
+          onPointerDown={pickOn === "click" ? (e) => onTouch(flat, e) : (e) => { e.stopPropagation(); onPick(flat, e); }}
+          onPointerUp={pickOn === "click" ? (e) => onTouch(flat, e) : undefined}
+        >
+          <boxGeometry args={[step * 0.98, hitHeight, step * 0.98]} />
+        </mesh>
+      )}
+      {look && (
+        <mesh raycast={noRaycast}>
+          <boxGeometry args={[tile, TILE_THICKNESS, tile]} />
+          <meshBasicMaterial color={look.color} transparent opacity={dim ? look.opacity * 0.35 : look.opacity} depthWrite={false} />
+        </mesh>
+      )}
+      {isLast && !isWinning && (
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, TILE_THICKNESS, 0]} raycast={noRaycast}>
+          <ringGeometry args={[tile * 0.68, tile * 0.74, 4, 1, Math.PI / 4]} />
+          <meshBasicMaterial color={tint} transparent opacity={dim ? 0.3 : 0.95} side={THREE.DoubleSide} depthWrite={false} />
+        </mesh>
+      )}
+      {(value !== null || ghost) && (
+        <group position={[0, markCenterY(N), 0]}>
+          <Mark
+            playerId={value !== null ? value : currentPlayer}
+            size={mark}
+            opacity={ghost ? 0.5 : dim || faded ? 0.28 : 1}
+            glow={isWinning ? 1.6 : 0.55}
+          />
+        </group>
+      )}
+    </group>
+  );
+});
+
+function LevelTray({ N, level, tint, ink, dim, grid, target }) {
+  const size = traySize(N);
+  const edge = size / 2 + 0.34;
+  const isTargetLevel = target !== null && Math.floor(target / (N * N)) === level;
+  const fade = dim ? 0.3 : 1;
+  const rowCol = useMemo(() => Array.from({ length: N }, (_, i) => i), [N]);
+  return (
+    <group>
+      <mesh position={[0, -TILE_THICKNESS, 0]} raycast={noRaycast}>
+        <boxGeometry args={[size, TILE_THICKNESS, size]} />
+        <meshBasicMaterial color={tint} transparent opacity={0.07 * fade} depthWrite={false} />
+      </mesh>
+      <mesh geometry={grid} raycast={noRaycast}>
+        <meshBasicMaterial color={tint} transparent opacity={0.8 * fade} toneMapped={false} />
+      </mesh>
+      {/* The level's name on two opposite corners, so one is in view from any side. */}
+      {[1, -1].map((side) => (
+        <LabelSprite
+          key={side}
+          text={`L${level + 1}`}
+          position={[-side * edge, 0.05, side * edge]}
+          height={0.42}
+          background={tint}
+          color={ink}
+          opacity={fade}
+        />
+      ))}
+      {isTargetLevel && rowCol.map((i) => (
+        <group key={i}>
+          <LabelSprite text={`C${i + 1}`} position={[tileCenter(N, 0, i).x, 0.05, edge]} height={0.24} background="rgba(5,5,10,0.75)" color="#FFFFFF" />
+          <LabelSprite text={`R${i + 1}`} position={[edge, 0.05, tileCenter(N, i, 0).z]} height={0.24} background="rgba(5,5,10,0.75)" color="#FFFFFF" />
+        </group>
+      ))}
+    </group>
+  );
+}
+
+function WinLine({ N, cells, color, spread, anchor }) {
+  const curve = useMemo(() => {
+    const at = (flat) => {
+      const l = Math.floor(flat / (N * N));
+      const { x, z } = tileCenter(N, Math.floor(flat / N) % N, flat % N);
+      return new THREE.Vector3(x, levelY(N, l, spread, anchor) + markCenterY(N), z);
+    };
+    return new THREE.LineCurve3(at(cells[0]), at(cells[cells.length - 1]));
+  }, [N, cells, spread, anchor]);
+  return (
+    <mesh raycast={noRaycast}>
+      <tubeGeometry args={[curve, 1, 0.06, 12, false]} />
+      <meshStandardMaterial color={color} emissive={color} emissiveIntensity={1.8} toneMapped={false} />
+    </mesh>
+  );
+}
+
+/**
+ * The board itself: one see-through tray per level, pieces lying on their tiles, and a guide
+ * that names the tile being pointed at. Needs lights and a camera from whoever draws it.
+ *
+ * hovered / onHover are optional: pass a state value and its setter to share the pointed-at
+ * cell with other views. pickOn "press" places a piece the moment a pinch starts, for headsets,
+ * where a hand drifts too much for a press and release to land on the same tile.
+ */
+export default function BoardScene({
+  N, board, currentPlayer, onPlay, winningLine, disabled, exploded, activeLevel = null, lastMove = null,
+  theme = "dark", anchor = "center", pickOn = "click", hovered: hoveredProp, onHover: onHoverProp,
+}) {
+  const [ownHover, setOwnHover] = useState(null);
+  const setHovered = onHoverProp || setOwnHover;
+  const hovered = onHoverProp ? hoveredProp ?? null : ownHover;
+  const tints = LEVEL_TINTS[theme] || LEVEL_TINTS.dark;
+
+  const grid = useMemo(() => buildGridGeometry(N), [N]);
+  useEffect(() => () => grid.dispose(), [grid]);
+
+  const winSet = useMemo(() => new Set(winningLine || []), [winningLine]);
+  const levels = useMemo(() => Array.from({ length: N }, (_, l) => l), [N]);
+
+  // Levels glide between stacked and spread out.
+  const spreadNow = useRef(exploded ? 1 : 0);
+  const levelRefs = useRef([]);
+  useFrame((_, dt) => {
+    const goal = exploded ? 1 : 0;
+    spreadNow.current += (goal - spreadNow.current) * Math.min(1, dt * 6);
+    levels.forEach((l) => {
+      const g = levelRefs.current[l];
+      if (g) g.position.y = levelY(N, l, spreadNow.current, anchor);
+    });
+  });
+
+  // Leaving a tile only clears the guide if the same pointer is still on that tile: the next
+  // tile can be entered before this one is left, and a headset has a pointer for each hand.
+  const pointingAt = useRef({ flat: null, pointer: null });
+  const onEnter = useCallback((flat, pointer) => {
+    pointingAt.current = { flat, pointer };
+    setHovered(flat);
+  }, [setHovered]);
+  const onLeave = useCallback((flat, pointer) => {
+    const now = pointingAt.current;
+    if (now.flat !== flat || now.pointer !== pointer) return;
+    pointingAt.current = { flat: null, pointer: null };
+    setHovered(null);
+  }, [setHovered]);
+
+  // Focusing another level takes away the tile that would have reported the pointer leaving.
+  useEffect(() => { setHovered(null); }, [activeLevel, setHovered]);
+
+  // A drag that ends on a tile is someone turning the board, not placing a piece.
+  const onPick = useCallback((flat, event) => {
+    if (disabled || board[flat] !== null) return;
+    if (event?.nativeEvent instanceof MouseEvent && event.delta > 6) return;
+    onPlay(flat);
+  }, [disabled, board, onPlay]);
+
+  // On phones the turning controls swallow the browser's click, so a tap is read here from
+  // the finger going down and up on the same tile without sliding.
+  const touch = useRef(null);
+  const onTouch = useCallback((flat, event) => {
+    const n = event.nativeEvent;
+    if (n?.pointerType !== "touch") return;
+    if (n.type === "pointerdown") {
+      touch.current = n.isPrimary ? { flat, x: n.clientX, y: n.clientY } : null;
+      return;
+    }
+    const from = touch.current;
+    touch.current = null;
+    if (!from || from.flat !== flat || Math.hypot(n.clientX - from.x, n.clientY - from.y) > 10) return;
+    event.stopPropagation();
+    onPick(flat);
+  }, [onPick]);
+
+  const target = hovered !== null && hovered < board.length ? hovered : null;
+  const targetLevel = target === null ? null : Math.floor(target / (N * N));
+  const targetAt = target === null ? null : tileCenter(N, Math.floor(target / N) % N, target % N);
+
+  return (
+    <group>
+      {levels.map((l) => {
+        const dim = activeLevel !== null && activeLevel !== l;
+        return (
+          <group
+            key={l}
+            ref={(el) => { levelRefs.current[l] = el; }}
+            position={[0, levelY(N, l, exploded ? 1 : 0, anchor), 0]}
+          >
+            <LevelTray N={N} level={l} tint={tints[l]} ink={LEVEL_INK[theme] || LEVEL_INK.dark} dim={dim} grid={grid} target={target} />
+            {Array.from({ length: N * N }, (_, i) => {
+              const flat = l * N * N + i;
+              return (
+                <Cell
+                  key={flat}
+                  N={N}
+                  flat={flat}
+                  value={board[flat]}
+                  currentPlayer={currentPlayer}
+                  guide={guideFor(N, flat, target)}
+                  isWinning={winSet.has(flat)}
+                  isLast={lastMove === flat}
+                  dim={dim}
+                  faded={!!winningLine && !winSet.has(flat)}
+                  disabled={disabled}
+                  tint={tints[l]}
+                  pickOn={pickOn}
+                  onPick={onPick}
+                  onTouch={onTouch}
+                  onEnter={onEnter}
+                  onLeave={onLeave}
+                />
+              );
+            })}
+            {targetLevel === l && (
+              <LabelSprite
+                text={cellName(N, target)}
+                position={[targetAt.x, boardSpec(N).step * 0.75, targetAt.z]}
+                height={0.34}
+                background="rgba(5,5,10,0.88)"
+                color="#FFFFFF"
+                border={tints[l]}
+                onTop
+              />
+            )}
+          </group>
+        );
+      })}
+      {winningLine && (
+        <WinLine N={N} cells={winningLine} color={PLAYER_COLORS[board[winningLine[0]]]} spread={exploded ? 1 : 0} anchor={anchor} />
+      )}
+    </group>
+  );
+}
+
+/** Light from above and in front, so every piece has a bright top and darker sides. */
+export function BoardLights() {
+  return (
+    <>
+      <ambientLight intensity={0.9} />
+      <directionalLight position={[4, 10, 6]} intensity={2.2} />
+      <directionalLight position={[-6, 3, -5]} intensity={0.6} />
+    </>
+  );
+}
