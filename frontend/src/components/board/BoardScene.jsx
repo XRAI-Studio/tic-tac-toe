@@ -37,7 +37,7 @@ function tileLook({ value, guide, isWinning, tint }) {
 }
 
 const Cell = memo(function Cell({
-  N, flat, value, currentPlayer, guide, isWinning, isLast, dim, faded, disabled, tint, onPick, onHover,
+  N, flat, value, currentPlayer, guide, isWinning, isLast, dim, faded, disabled, tint, onPick, onEnter, onLeave,
 }) {
   const { step, tile, mark } = boardSpec(N);
   const { x, z } = tileCenter(N, Math.floor(flat / N) % N, flat % N);
@@ -53,8 +53,8 @@ const Cell = memo(function Cell({
         <mesh
           visible={false}
           position={[0, hitHeight / 2, 0]}
-          onPointerOver={(e) => { e.stopPropagation(); onHover(flat); }}
-          onPointerOut={() => onHover(null, flat)}
+          onPointerOver={(e) => { e.stopPropagation(); onEnter(flat, e.pointerId); }}
+          onPointerOut={(e) => onLeave(flat, e.pointerId)}
           onClick={(e) => { e.stopPropagation(); onPick(flat, e); }}
         >
           <boxGeometry args={[step * 0.98, hitHeight, step * 0.98]} />
@@ -174,10 +174,18 @@ export default function BoardScene({
     });
   });
 
-  // Leaving a tile only clears the guide if that tile still holds it, because entering the
-  // next tile can be reported before leaving this one.
-  const onHover = useCallback((flat, leaving) => {
-    setHovered((now) => (flat === null && now !== leaving ? now : flat));
+  // Leaving a tile only clears the guide if the same pointer is still on that tile: the next
+  // tile can be entered before this one is left, and a headset has a pointer for each hand.
+  const pointingAt = useRef({ flat: null, pointer: null });
+  const onEnter = useCallback((flat, pointer) => {
+    pointingAt.current = { flat, pointer };
+    setHovered(flat);
+  }, [setHovered]);
+  const onLeave = useCallback((flat, pointer) => {
+    const now = pointingAt.current;
+    if (now.flat !== flat || now.pointer !== pointer) return;
+    pointingAt.current = { flat: null, pointer: null };
+    setHovered(null);
   }, [setHovered]);
 
   // Focusing another level takes away the tile that would have reported the pointer leaving.
@@ -222,7 +230,8 @@ export default function BoardScene({
                   disabled={disabled}
                   tint={tints[l]}
                   onPick={onPick}
-                  onHover={onHover}
+                  onEnter={onEnter}
+                  onLeave={onLeave}
                 />
               );
             })}
