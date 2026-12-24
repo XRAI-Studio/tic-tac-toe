@@ -39,6 +39,23 @@ test.each([3, 4])("pressing a square on a %i-level board plays that square", asy
   await r.unmount();
 });
 
+test("a finger tap plays a square, a slide or a second finger does not", async () => {
+  const onPlay = jest.fn();
+  const r = await ReactThreeTestRenderer.create(<Harness N={3} board={emptyBoard(3)} onPlay={onPlay} />);
+  const finger = async (from, to, isPrimary = true) => {
+    const at = (type, x) => ({ pointerId: 1, nativeEvent: { type, pointerType: "touch", isPrimary, clientX: x, clientY: 0 } });
+    await r.fireEvent(hitBoxes(r)[7], "pointerDown", at("pointerdown", from));
+    await r.fireEvent(hitBoxes(r)[7], "pointerUp", at("pointerup", to));
+  };
+  await finger(100, 140);
+  await finger(100, 100, false);
+  expect(onPlay).not.toHaveBeenCalled();
+  await finger(100, 103);
+  expect(onPlay).toHaveBeenCalledTimes(1);
+  expect(onPlay).toHaveBeenCalledWith(7);
+  await r.unmount();
+});
+
 test("a taken square, or a finished game, cannot be played", async () => {
   const onPlay = jest.fn();
   const board = emptyBoard(3);

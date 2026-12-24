@@ -37,7 +37,7 @@ function tileLook({ value, guide, isWinning, tint }) {
 }
 
 const Cell = memo(function Cell({
-  N, flat, value, currentPlayer, guide, isWinning, isLast, dim, faded, disabled, tint, pickOn, onPick, onEnter, onLeave,
+  N, flat, value, currentPlayer, guide, isWinning, isLast, dim, faded, disabled, tint, pickOn, onPick, onTouch, onEnter, onLeave,
 }) {
   const { step, tile, mark } = boardSpec(N);
   const { x, z } = tileCenter(N, Math.floor(flat / N) % N, flat % N);
@@ -56,7 +56,8 @@ const Cell = memo(function Cell({
           onPointerOver={(e) => { e.stopPropagation(); onEnter(flat, e.pointerId); }}
           onPointerOut={(e) => onLeave(flat, e.pointerId)}
           onClick={pickOn === "click" ? (e) => { e.stopPropagation(); onPick(flat, e); } : undefined}
-          onPointerDown={pickOn === "press" ? (e) => { e.stopPropagation(); onPick(flat, e); } : undefined}
+          onPointerDown={pickOn === "click" ? (e) => onTouch(flat, e) : (e) => { e.stopPropagation(); onPick(flat, e); }}
+          onPointerUp={pickOn === "click" ? (e) => onTouch(flat, e) : undefined}
         >
           <boxGeometry args={[step * 0.98, hitHeight, step * 0.98]} />
         </mesh>
@@ -200,6 +201,23 @@ export default function BoardScene({
     onPlay(flat);
   }, [disabled, board, onPlay]);
 
+  // On phones the turning controls swallow the browser's click, so a tap is read here from
+  // the finger going down and up on the same tile without sliding.
+  const touch = useRef(null);
+  const onTouch = useCallback((flat, event) => {
+    const n = event.nativeEvent;
+    if (n?.pointerType !== "touch") return;
+    if (n.type === "pointerdown") {
+      touch.current = n.isPrimary ? { flat, x: n.clientX, y: n.clientY } : null;
+      return;
+    }
+    const from = touch.current;
+    touch.current = null;
+    if (!from || from.flat !== flat || Math.hypot(n.clientX - from.x, n.clientY - from.y) > 10) return;
+    event.stopPropagation();
+    onPick(flat);
+  }, [onPick]);
+
   const target = hovered !== null && hovered < board.length ? hovered : null;
   const targetLevel = target === null ? null : Math.floor(target / (N * N));
   const targetAt = target === null ? null : tileCenter(N, Math.floor(target / N) % N, target % N);
@@ -233,6 +251,7 @@ export default function BoardScene({
                   tint={tints[l]}
                   pickOn={pickOn}
                   onPick={onPick}
+                  onTouch={onTouch}
                   onEnter={onEnter}
                   onLeave={onLeave}
                 />

@@ -201,7 +201,10 @@ export default function ARBoard({ scene, panel, onReady, onPresenting }) {
 
   return (
     <div aria-hidden="true" style={{ position: "fixed", left: 0, bottom: 0, width: 2, height: 2, opacity: 0, pointerEvents: "none" }}>
-      <Canvas frameloop="demand" dpr={1} gl={{ alpha: true, antialias: true }} camera={{ near: 0.01, far: 50 }}>
+      <Canvas frameloop="demand" dpr={1} gl={{ alpha: true, antialias: true }}
+        // Lets the player lean right in without the board being cut off close to their eyes.
+        onCreated={({ gl }) => { gl.xr.getCamera().near = 0.02; }}
+      >
         <XR store={store}>
           <Ready onReady={onReady} />
           <IfInSessionMode allow="immersive-ar">

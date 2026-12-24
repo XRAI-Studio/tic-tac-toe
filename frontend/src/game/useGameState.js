@@ -81,13 +81,19 @@ export function useGameState({ N, mode, isAI, difficulty, numPlayers, user, resu
   const share = useShareReplay({ N, mode, isAI, history, result, user });
 
   // 5) Player actions.
+  // `live` is brought up to date inside play itself, so two presses that arrive before the
+  // screen redraws (a tap reported twice, or both hands in AR) cannot count as two moves.
+  const live = useRef(null);
+  live.current = { board, moves: history.length };
   const play = useCallback((flat) => {
-    if (result || board[flat] !== null) return;
-    const current = history.length % numPlayers;
+    const now = live.current;
+    const current = now.moves % numPlayers;
+    if (result || now.board[flat] !== null || (isAI && current === AI_ID)) return;
+    live.current = { board: applyMove(now.board, flat, current), moves: now.moves + 1 };
     setBoard((prev) => (prev[flat] === null ? applyMove(prev, flat, current) : prev));
     setHistory((h) => [...h, { player: current, flat }]);
     sounds.click.current?.();
-  }, [board, history.length, numPlayers, result, sounds.click]);
+  }, [isAI, numPlayers, result, sounds.click]);
 
   const undo = useCallback(() => {
     if (isAI || result || history.length === 0) return;

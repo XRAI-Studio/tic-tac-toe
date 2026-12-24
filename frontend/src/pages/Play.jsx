@@ -554,7 +554,8 @@ function PlayInner({ N, mode, isAI, difficulty, numPlayers, user, resume, sound,
         <ARGate
           scene={{
             N, board: game.board, currentPlayer: currentPlayer ?? 0, onPlay: game.play, winningLine,
-            disabled, exploded, activeLevel, lastMove, hovered, onHover: setHovered,
+            disabled, exploded, lastMove, hovered, onHover: setHovered,
+            activeLevel: null, // the AR panel has no level picker, so a focus must not follow you in
           }}
           panel={{
             status: arStatus,
