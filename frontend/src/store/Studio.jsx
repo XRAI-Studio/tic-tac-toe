@@ -7,9 +7,9 @@ import { emptyBoard, idx } from "../game/logic";
 // game. Only in builds made with REACT_APP_STUDIO=1; the published site does not contain it.
 // Open #/studio?s={...} with: N, moves [[player, level, row, col], …] counted from 1,
 // win (cells in the same form), cam, look, fov, spread, hover, and clean to leave the
-// level names off, for artwork that may carry no words but the title.
+// level names off, for artwork that may carry no words but the title; bare draws the pieces alone.
 
-function Shot({ cam, look, fov, clean }) {
+function Shot({ cam, look, fov, clean, bare }) {
   const camera = useThree((s) => s.camera);
   useEffect(() => {
     camera.position.set(...cam);
@@ -21,7 +21,10 @@ function Shot({ cam, look, fov, clean }) {
   }, [camera, cam, look, fov]);
   // Labels are drawn with a web font and levels glide into place, so let both settle.
   useFrame(({ clock, scene }) => {
-    if (clean) scene.traverse((o) => { if (o.isSprite) o.visible = false; });
+    scene.traverse((o) => {
+      if ((clean || bare) && o.isSprite) o.visible = false;
+      if (bare && o.material?.isMeshBasicMaterial) o.visible = false;
+    });
     if (clock.elapsedTime > 1.5) window.__shotReady = true;
   });
   return null;
