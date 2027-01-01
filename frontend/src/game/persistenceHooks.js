@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import api from "../api";
 import { emptyBoard } from "./logic";
+import { webAddress } from "../lib/webAddress";
 
 const AUTOSAVE_DELAY_MS = 600;
 const HUMAN_ID = 0;
@@ -114,7 +115,7 @@ export function useShareReplay({ N, mode, isAI, history, result, user }) {
       const { data } = await api.post("/replays", payload);
       // The whole replay is encoded into replay_id (no server store), so the
       // share link is a self-contained hash route that opens on any device.
-      const url = `${window.location.origin}${window.location.pathname}#/replay/${data.replay_id}`;
+      const url = `${webAddress()}#/replay/${data.replay_id}`;
       setShareUrl(url);
 
       const shareData = {

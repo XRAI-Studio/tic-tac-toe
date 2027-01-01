@@ -5,6 +5,7 @@ import { Calendar, Trophy, Target, Crown, Medal, Share2, Check } from "lucide-re
 import api from "../api";
 import { useAuth } from "../contexts/AuthContext";
 import { PLAYER_COLORS } from "../game/logic";
+import { webAddress } from "../lib/webAddress";
 
 const PLAYER_NAMES = ["Blue", "Red", "Green"];
 
@@ -38,7 +39,7 @@ function buildEmojiResult({ dayNumber, moves, won, par, board }) {
     for (let c = 0; c < N; c++) row += emojiCell(board[midOffset + r * N + c]);
     lines.push(row);
   }
-  lines.push(`${window.location.origin}${window.location.pathname}#/daily`);
+  lines.push(`${webAddress()}#/daily`);
   return lines.join("\n");
 }
 
@@ -90,7 +91,7 @@ export default function Daily() {
       par: config.par,
       board: myResult.final_board || Array(27).fill(null),
     });
-    const shareData = { title: "Cube3 Daily", text, url: `${window.location.origin}${window.location.pathname}#/daily` };
+    const shareData = { title: "Cube3 Daily", text, url: `${webAddress()}#/daily` };
     if (typeof navigator !== "undefined" && navigator.share
         && (typeof navigator.canShare !== "function" || navigator.canShare(shareData))) {
       try {

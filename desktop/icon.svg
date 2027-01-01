@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="orb" cx=".36" cy=".32" r=".75">
+      <stop offset="0" stop-color="#FFB3C0"/><stop offset=".35" stop-color="#FF1744"/><stop offset="1" stop-color="#7A0016"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="96" fill="#05050a"/>
+  <g stroke="#2B4FFF" stroke-width="18" stroke-linejoin="round">
+    <path d="M256 84 420 170 256 256 92 170Z" fill="#101B52"/>
+    <path d="M92 170 92 342 256 428 256 256Z" fill="#070C26"/>
+    <path d="M420 170 420 342 256 428 256 256Z" fill="#0B1338"/>
+  </g>
+  <!-- A spiky star on the left face, an orb on the right -->
+  <g transform="matrix(1.64 .86 0 1.72 92 170)">
+    <path d="M50 12 58 36 80 20 64 42 88 50 64 58 80 80 58 64 50 88 42 64 20 80 36 58 12 50 36 42 20 20 42 36Z" fill="#8FA5FF"/>
+  </g>
+  <circle cx="338" cy="299" r="52" fill="url(#orb)"/>
+</svg>
