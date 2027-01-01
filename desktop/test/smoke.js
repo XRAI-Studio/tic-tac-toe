@@ -107,6 +107,14 @@ async function main() {
   await page.waitForTimeout(1000);
   await shot(page, "5-two-players");
 
+  // The board looks, each drawn while the game goes on
+  for (const look of ["bamboo", "jail", "space"]) {
+    await page.getByTestId(`look-${look}`).click();
+    await page.waitForTimeout(2500);
+    await shot(page, `5-${look}`);
+  }
+  assert.equal(await moves(page), left, "changing the look changed the game");
+
   const full = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isFullScreen());
   await page.getByTestId("desktop-fullscreen").click();
   await page.waitForTimeout(1500);
@@ -135,6 +143,7 @@ async function main() {
   await page.getByTestId("board-canvas").waitFor();
   await page.waitForTimeout(1500);
   assert.equal(await moves(page), left, "the unfinished game did not come back");
+  assert.equal(await page.getByTestId("look-space").getAttribute("aria-pressed"), "true", "the board look was forgotten");
   await shot(page, "6-resumed");
   await app.close();
   assert.deepEqual(outside, []);

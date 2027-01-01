@@ -31,6 +31,15 @@ The board is a stack of see-through levels. A winning line can lie flat on one l
 [*][b]Daily Cube:[/b] one scored attempt a day against the Hard computer player. Win in as few moves as you can.
 [/list]
 
+[h2]Four boards to play on[/h2]
+[list]
+[*][b]Plain:[/b] clean glowing levels on black.
+[*][b]Bamboo:[/b] a lashed bamboo frame in a green forest, with stars made of bamboo stalks and balls of leaves.
+[*][b]Jail:[/b] a rusty cage swinging from a chain, with iron balls for pieces.
+[*][b]Space:[/b] a space station beside a giant blue planet, with ringed worlds for pieces.
+[/list]
+Switch at any time, even in the middle of a game.
+
 [h2]Easy to read[/h2]
 Each level has its own color and number. Point at a square and the game names it and lights up its row, column and stack. Turn the board by dragging, zoom with the scroll wheel, or press a number key to look at one level. A flat map beside the board shows every level at once.
 
@@ -57,6 +66,27 @@ The minimum is an estimate from what the browser engine inside needs. The game h
 
 ## Tags
 Strategy, Board Game, Puzzle, Casual, 3D, Turn-Based Strategy, Local Multiplayer, Singleplayer, Minimalist, Logic, Abstract, Family Friendly, PvE, PvP, Relaxing
+
+## Pictures and video
+All in the folder `steam/store pictures` handed over with the game. Sizes are Steam's own.
+
+| File | Where it goes | Size |
+|---|---|---|
+| header.png | Header capsule | 920 x 430 |
+| small.png | Small capsule | 462 x 174 |
+| main.png | Main capsule | 1232 x 706 |
+| vertical.png | Vertical capsule | 748 x 896 |
+| library-capsule.png | Library capsule | 600 x 900 |
+| library-header.png | Library header | 920 x 430 |
+| library-hero.png | Library hero, no words on it | 3840 x 1240 |
+| library-logo.png | Library logo, see-through background | 1280 x 720 |
+| page-background.png | Page background (optional) | 1438 x 810 |
+| app-icon.jpg | App icon | 184 x 184 |
+| shortcut-icon.ico | Shortcut icon | 256 x 256 |
+| 1 to 6 .png | Screenshots, in this order | 1920 x 1080 |
+| trailer.mp4 | Trailer, marked as gameplay | 1920 x 1080 |
+
+Mark every screenshot as suitable for all ages. They were taken from the Windows version itself, with nothing painted over them.
 
 ## Price notes
 The closest games on Steam, as their store pages showed on January 1, 2027 or in a recent saved copy:
