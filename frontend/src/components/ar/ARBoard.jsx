@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { arMetrics, placeInFront, surfaceUnder } from "../../game/arLayout";
 import BoardScene, { BoardLights } from "../board/BoardScene";
 import { LabelPlate } from "../board/Label";
+import { isQuestApp } from "../../quest/isQuestApp";
 
 // One gesture does everything: pinch. Pinching inside a square and pointing at it from
 // further away both work, and with controllers the trigger does the same job. Finger-poke is
@@ -16,7 +17,8 @@ const store = createXRStore({
   hand: { model: false, touchPointer: false, grabPointer: { radius: 0.04 }, rayPointer: RAY },
   controller: { model: false, grabPointer: false, rayPointer: RAY },
   handTracking: true,
-  planeDetection: true,
+  // The store app does not ask for the room map, so there the board floats where it is put.
+  planeDetection: !isQuestApp(),
   meshDetection: false,
   anchors: false,
   hitTest: false,
@@ -51,17 +53,17 @@ function readSurfaces(planes, frame, room) {
     .filter(Boolean);
 }
 
-function PanelButton({ label, x, onPress, disabled }) {
+function PanelButton({ label, x, y = -0.045, onPress, disabled, selected }) {
   const [over, setOver] = useState(false);
   return (
-    <group position={[x, -0.045, 0]}>
+    <group position={[x, y, 0]}>
       <mesh
         onPointerDown={disabled ? undefined : (e) => { e.stopPropagation(); onPress(); }}
         onPointerOver={() => setOver(true)}
         onPointerOut={() => setOver(false)}
       >
         <boxGeometry args={[0.084, 0.036, 0.008]} />
-        <meshBasicMaterial color={over && !disabled ? "#2B4FFF" : "#121822"} transparent opacity={disabled ? 0.35 : 0.92} />
+        <meshBasicMaterial color={(over || selected) && !disabled ? "#2B4FFF" : "#121822"} transparent opacity={disabled ? 0.35 : 0.92} />
       </mesh>
       <LabelPlate
         text={label}
@@ -74,9 +76,34 @@ function PanelButton({ label, x, onPress, disabled }) {
   );
 }
 
+const MENU_STEP = { x: 0.092, y: 0.044 };
+
+/** The headset app's choices, in rows of buttons. There is no flat page to go back to in the
+ *  app, so everything a player can choose has to be reachable here. */
+function Menu({ position, title, rows, onQuit }) {
+  const middle = (rows.length - 1) / 2;
+  return (
+    <group position={position} rotation={[-Math.PI / 4, 0, 0]}>
+      <LabelPlate text={title} position={[0, (middle + 1) * MENU_STEP.y, 0]} height={0.034} background="rgba(5,5,10,0.9)" color="#FFFFFF" />
+      {rows.map((row, r) => row.map(({ label, selected, quits, onPress }, i) => (
+        <PanelButton
+          key={label}
+          label={label}
+          selected={selected}
+          x={(i - (row.length - 1) / 2) * MENU_STEP.x}
+          y={(middle - r) * MENU_STEP.y}
+          onPress={quits ? () => { onQuit(); onPress(); } : onPress}
+        />
+      )))}
+    </group>
+  );
+}
+
 /** Whose turn it is, and the buttons, on a small panel tilted up at the player. */
-function Panel({ position, status, hint, canUndo, exploded, onUndo, onToggleExplode, onNewGame }) {
+function Panel({ position, status, hint, canUndo, exploded, menu, onUndo, onToggleExplode, onNewGame, onMenu }) {
   const xr = useXRStore();
+  const leave = () => xr.getState().session?.end();
+  if (menu) return <Menu position={position} {...menu} onQuit={leave} />;
   return (
     <group position={position} rotation={[-Math.PI / 4, 0, 0]}>
       <LabelPlate text={status.text} position={[0, 0.03, 0]} height={0.04} background="rgba(5,5,10,0.9)" color="#FFFFFF" border={status.color} />
@@ -86,7 +113,7 @@ function Panel({ position, status, hint, canUndo, exploded, onUndo, onToggleExpl
       <PanelButton label="Undo" x={-0.138} disabled={!canUndo} onPress={onUndo} />
       <PanelButton label={exploded ? "Stack" : "Spread"} x={-0.046} onPress={onToggleExplode} />
       <PanelButton label="New game" x={0.046} onPress={onNewGame} />
-      <PanelButton label="Exit AR" x={0.138} onPress={() => xr.getState().session?.end()} />
+      <PanelButton label={onMenu ? "Menu" : "Exit AR"} x={0.138} onPress={onMenu || leave} />
     </group>
   );
 }

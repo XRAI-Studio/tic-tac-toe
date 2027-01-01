@@ -1,0 +1,44 @@
+# Two things for the Meta Quest store, made on request and when their own files change.
+# Nothing here is published anywhere: the results are downloads on the workflow's page.
+#   studio   a build of the site that can also draw the board for store pictures
+name: Meta Quest store files
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/quest-app.yml"
+      - "quest/**"
+      - "frontend/src/store/**"
+      - "frontend/src/components/board/**"
+      - "frontend/public/icons/**"
+
+permissions:
+  contents: read
+
+jobs:
+  studio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run build
+        env:
+          CI: "false"
+          REACT_APP_STUDIO: "1"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: studio-site
+          path: frontend/build
+          retention-days: 7
