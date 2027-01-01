@@ -1,10 +1,10 @@
 // Cube3 game-state orchestrator hook.
 // Composes lifecycle (board/history/turn/result/AI) with persistence side-effects.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { checkWinner, cloneBoard, emptyBoard, generateLines, isDraw } from "./logic";
+import { checkWinner, emptyBoard, generateLines, isDraw } from "./logic";
 import { pickAIMove } from "./ai";
 import api from "../api";
-import { useAutoSave, useGameRecorder, useResume, usePresetOpening, useShareReplay } from "./persistenceHooks";
+import { rebuildBoard, useAutoSave, useGameRecorder, useResume, usePresetOpening, useShareReplay } from "./persistenceHooks";
 
 const HUMAN_ID = 0;
 const AI_ID    = 1;
@@ -17,10 +17,12 @@ function deriveResult(board, lines, numPlayers) {
   return null;
 }
 
-function applyMove(board, flat, player) {
-  const next = cloneBoard(board);
-  next[flat] = player;
-  return next;
+/** How many moves are left after an undo, or null when there is nothing to take back. Against
+ *  the computer that is your own last move and its reply, so it is your turn again. */
+export function movesAfterUndo(history, isAI, opening = 0) {
+  let keep = history.length - 1;
+  if (isAI) while (keep >= 0 && history[keep].player !== HUMAN_ID) keep -= 1;
+  return keep >= opening ? keep : null;
 }
 
 function useSoundRefs(sound) {
@@ -33,7 +35,7 @@ function useSoundRefs(sound) {
   return { click, win, draw };
 }
 
-export function useGameState({ N, mode, isAI, difficulty, numPlayers, user, resume, sound, presetMoves }) {
+export function useGameState({ N, mode, isAI, difficulty, numPlayers, user, resume, sound, presetMoves, allowUndo = true }) {
   const lines = useMemo(() => generateLines(N), [N]);
   const [board, setBoard]           = useState(() => emptyBoard(N));
   const [history, setHistory]       = useState([]);
@@ -43,6 +45,18 @@ export function useGameState({ N, mode, isAI, difficulty, numPlayers, user, resu
   const startedAtRef = useRef(Date.now());
   const sounds = useSoundRefs(sound);
   const turn = history.length % numPlayers;
+
+  // `live` is brought up to date the moment a move is made or taken back, so two presses that
+  // arrive before the screen redraws (a tap reported twice, or both hands in AR) cannot count
+  // as two moves, and a computer reply that was on its way can tell that it is too late.
+  const live = useRef(null);
+  live.current = { board, history };
+  const commit = useCallback((moves) => {
+    const next = rebuildBoard(N, moves);
+    live.current = { board: next, history: moves };
+    setBoard(next);
+    setHistory(moves);
+  }, [N]);
 
   // 1) Resume saved game on mount.
   useResume({ enabled: !!resume && !!user, N, mode, setBoard, setHistory });
@@ -64,60 +78,55 @@ export function useGameState({ N, mode, isAI, difficulty, numPlayers, user, resu
     if (!isAI || result || turn !== AI_ID) return;
     setAiThinking(true);
     const t = setTimeout(() => {
+      const now = live.current.history;
+      if (now !== history) return; // the match moved on while it was thinking
       const move = pickAIMove(difficulty, board, lines, AI_ID, HUMAN_ID, N);
       if (move !== undefined && move !== null) {
-        setBoard((prev) => (prev[move] === null ? applyMove(prev, move, AI_ID) : prev));
-        setHistory((h) => [...h, { player: AI_ID, flat: move }]);
+        commit([...now, { player: AI_ID, flat: move }]);
         sounds.click.current?.();
       }
       setAiThinking(false);
     }, AI_THINK_DELAY_MS);
     return () => { clearTimeout(t); setAiThinking(false); };
-  }, [turn, isAI, result, board, lines, difficulty, N, sounds.click]);
+  }, [turn, isAI, result, board, history, lines, difficulty, N, commit, sounds.click]);
 
   // 4) Persistence side-effects (autosave + record on finish + share replay).
   useAutoSave({ user, isAI, result, N, mode, history });
-  const { recordedRef } = useGameRecorder({ user, isAI, result, N, mode, history, startedAtRef });
+  const { recordedRef, unrecord } = useGameRecorder({ user, isAI, result, N, mode, history, startedAtRef });
   const share = useShareReplay({ N, mode, isAI, history, result, user });
 
   // 5) Player actions.
-  // `live` is brought up to date inside play itself, so two presses that arrive before the
-  // screen redraws (a tap reported twice, or both hands in AR) cannot count as two moves.
-  const live = useRef(null);
-  live.current = { board, moves: history.length };
   const play = useCallback((flat) => {
     const now = live.current;
-    const current = now.moves % numPlayers;
+    const current = now.history.length % numPlayers;
     if (result || now.board[flat] !== null || (isAI && current === AI_ID)) return;
-    live.current = { board: applyMove(now.board, flat, current), moves: now.moves + 1 };
-    setBoard((prev) => (prev[flat] === null ? applyMove(prev, flat, current) : prev));
-    setHistory((h) => [...h, { player: current, flat }]);
+    commit([...now.history, { player: current, flat }]);
     sounds.click.current?.();
-  }, [isAI, numPlayers, result, sounds.click]);
+  }, [isAI, numPlayers, result, commit, sounds.click]);
 
+  // Works at any point, a finished game included: that game then no longer counts as finished,
+  // so it leaves the records until it ends again.
+  const opening = presetMoves?.length || 0;
   const undo = useCallback(() => {
-    if (isAI || result || history.length === 0) return;
-    const last = history[history.length - 1];
-    setHistory((h) => h.slice(0, -1));
-    setBoard((prev) => {
-      if (!last) return prev;
-      const next = prev.slice();
-      next[last.flat] = null;
-      return next;
-    });
+    const now = live.current.history;
+    const keep = allowUndo ? movesAfterUndo(now, isAI, opening) : null;
+    if (keep === null) return;
+    commit(now.slice(0, keep));
+    setResult(null);
+    unrecord();
+    share.setShareUrl(null);
     sounds.click.current?.();
-  }, [isAI, result, history, sounds.click]);
+  }, [allowUndo, isAI, opening, commit, unrecord, share, sounds.click]);
 
   const reset = useCallback(() => {
-    setBoard(emptyBoard(N));
-    setHistory([]);
+    commit([]);
     setResult(null);
     share.setShareUrl(null);
     share.setCopied(false);
     recordedRef.current = false;
     startedAtRef.current = Date.now();
     if (user) api.delete("/games/saved").catch(() => {});
-  }, [N, user, share, recordedRef]);
+  }, [commit, user, share, recordedRef]);
 
   return {
     board, history, turn, result, aiThinking,
@@ -127,6 +136,7 @@ export function useGameState({ N, mode, isAI, difficulty, numPlayers, user, resu
     setShareUrl: share.setShareUrl,
     shared:   share.shared,
     play, undo, reset,
+    canUndo: allowUndo && movesAfterUndo(history, isAI, opening) !== null,
     shareReplay: share.shareReplay,
   };
 }

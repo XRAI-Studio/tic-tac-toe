@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 
 const PLAYER_NAMES = ["Blue", "Red", "Green"];
-const MARK_SYMBOL  = ["╳", "⚫", "▲"];
+const MARK_SYMBOL  = ["★", "●", "▲"]; // star, orb, pyramid
 // Pixels of the phone layout hidden behind its top bar and its level/action bars.
 const MOBILE_COVERED = { top: 52, bottom: 190 };
 const HUMAN_ID = 0;
@@ -72,7 +72,7 @@ function PlayerPanel({ N, mode, numPlayers, turn, isAI, aiThinking, difficulty, 
   );
 }
 
-function ControlsPanel({ onEnterAR, canUndo, exploded, onResetView, onToggleExplode, onUndo, onReset }) {
+function ControlsPanel({ onEnterAR, exploded, onResetView, onToggleExplode, onReset }) {
   return (
     <div className="absolute top-4 right-4 z-30 flex flex-col gap-2" data-testid="controls-panel">
       {onEnterAR && (
@@ -85,14 +85,6 @@ function ControlsPanel({ onEnterAR, canUndo, exploded, onResetView, onToggleExpl
       </button>
       <button onClick={onToggleExplode} className={`glass rounded px-3 py-2 text-xs hover:text-[#2B4FFF] transition flex items-center gap-2 ${exploded ? "text-[#2B4FFF]" : "text-slate-200"}`} data-testid="explode-toggle-btn">
         <Layers className="w-3.5 h-3.5" /> {exploded ? "Stack levels" : "Spread levels"}
-      </button>
-      <button
-        onClick={onUndo}
-        disabled={!canUndo}
-        className={`glass rounded px-3 py-2 text-xs transition flex items-center gap-2 ${canUndo ? "text-slate-200 hover:text-[#2B4FFF]" : "text-slate-600 opacity-50 cursor-not-allowed"}`}
-        data-testid="undo-btn"
-      >
-        <Undo2 className="w-3.5 h-3.5" /> Undo
       </button>
       <button onClick={onReset} className="glass rounded px-3 py-2 text-xs text-slate-200 hover:text-[#2B4FFF] transition flex items-center gap-2" data-testid="new-game-btn">
         <RefreshCw className="w-3.5 h-3.5" /> New Game
@@ -276,14 +268,12 @@ function MobileBottomBar({ N, activeLevel, setActiveLevel, canUndo, onUndo, onRe
         <button
           onClick={onUndo}
           disabled={!canUndo}
-          className={`tap-target flex-1 rounded border transition flex items-center justify-center gap-1.5 text-[11px] font-heading uppercase tracking-wider ${
-            canUndo
-              ? "border-[#2B4FFF]/20 text-slate-200 hover:text-[#2B4FFF]"
-              : "border-slate-800 text-slate-600 opacity-50"
+          className={`tap-target flex-[2] rounded transition flex items-center justify-center gap-2 text-sm font-bold ${
+            canUndo ? "bg-[#2B4FFF] text-white" : "border border-slate-800 text-slate-600 opacity-50"
           }`}
           data-testid="m-undo-btn"
         >
-          <Undo2 className="w-4 h-4" /> Undo
+          <Undo2 className="w-5 h-5" /> Undo
         </button>
         <button
           onClick={onShowHistory}
@@ -359,7 +349,7 @@ function turnIndicatorText(isAI, turn) {
   return `${PLAYER_NAMES[turn]}'s turn`;
 }
 
-function ResultOverlay({ result, isAI, history, user, onReset, onShare, shareUrl, copied, shared, setCopied }) {
+function ResultOverlay({ result, isAI, history, user, onReset, onUndo, onShare, shareUrl, copied, shared, setCopied }) {
   const shareLabel = shareButtonLabel(shared, copied);
   return (
     <AnimatePresence>
@@ -393,6 +383,11 @@ function ResultOverlay({ result, isAI, history, user, onReset, onShare, shareUrl
             )}
             <div className="mt-6 flex flex-wrap gap-2 justify-center">
               <button onClick={onReset} className="btn-primary" data-testid="play-again-btn">Play again</button>
+              {onUndo && (
+                <button onClick={onUndo} className="btn-ghost inline-flex items-center gap-1.5" data-testid="undo-result-btn">
+                  <Undo2 className="w-3.5 h-3.5" /> Undo last move
+                </button>
+              )}
               <button onClick={onShare} className="btn-ghost inline-flex items-center gap-1.5" data-testid="share-btn">
                 {shareLabel}
               </button>
@@ -457,6 +452,7 @@ function PlayInner({ N, mode, isAI, difficulty, numPlayers, user, resume, sound,
   const game = useGameState({
     N, mode, isAI, difficulty, numPlayers, user, resume, sound,
     presetMoves: dailyConfig?.starting_moves,
+    allowUndo: !isDaily, // the Daily Cube is scored on moves, so there every move stands
   });
   const [exploded, setExploded]       = useState(true);
   const [resetToken, setResetToken]   = useState(0);
@@ -491,10 +487,12 @@ function PlayInner({ N, mode, isAI, difficulty, numPlayers, user, resume, sound,
     });
   }, [isDaily, dailyConfig, game.result, dailySubmitted, user, game.history.length]);
 
-  // Keyboard shortcuts: 0 = All levels · 1-4 = lock to that level
+  // Keyboard shortcuts: 0 = All levels · 1-4 = lock to that level · Ctrl+Z = undo
+  const undo = game.undo;
   useEffect(() => {
     const handler = (e) => {
       if (e.target?.tagName === "INPUT" || e.target?.tagName === "TEXTAREA") return;
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z") { e.preventDefault(); undo(); return; }
       if (e.key === "0") setActiveLevel(null);
       else if (["1", "2", "3", "4"].includes(e.key)) {
         const L = parseInt(e.key, 10) - 1;
@@ -503,13 +501,13 @@ function PlayInner({ N, mode, isAI, difficulty, numPlayers, user, resume, sound,
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [N]);
+  }, [N, undo]);
 
   const currentPlayer = game.result ? null : game.turn;
   const lastMove = game.history.length ? game.history[game.history.length - 1].flat : null;
   const winningLine = game.result?.line || null;
   const disabled = !!game.result || (isAI && game.turn === AI_ID);
-  const canUndo  = !isAI && !game.result && game.history.length > 0;
+  const canUndo  = game.canUndo;
   const onResetView = () => setResetToken((t) => t + 1);
   const onEnterAR = enterAR && !arFailed
     ? () => {
@@ -559,7 +557,7 @@ function PlayInner({ N, mode, isAI, difficulty, numPlayers, user, resume, sound,
           }}
           panel={{
             status: arStatus,
-            hint: game.history.length < numPlayers ? "Pinch a square to play. Grab the bar to move the board." : null,
+            moves: game.history.length, players: numPlayers,
             canUndo, exploded,
             onUndo: game.undo,
             onToggleExplode: () => setExploded((x) => !x),
@@ -592,19 +590,32 @@ function PlayInner({ N, mode, isAI, difficulty, numPlayers, user, resume, sound,
           </div>
           <ControlsPanel
             onEnterAR={onEnterAR}
-            canUndo={canUndo} exploded={exploded}
+            exploded={exploded}
             onResetView={onResetView}
             onToggleExplode={() => setExploded((x) => !x)}
-            onUndo={game.undo}
             onReset={onNewGame}
           />
           <HistoryPanel history={game.history} N={N} onHover={setHovered} />
           {!game.result && (
-            <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-30 glass rounded-full px-5 py-2 flex items-center gap-3" data-testid="turn-indicator">
-              <span className="font-hud text-xl" style={{ color: PLAYER_COLORS[game.turn], textShadow: `0 0 12px ${PLAYER_COLORS[game.turn]}` }}>{MARK_SYMBOL[game.turn]}</span>
-              <span className="font-heading uppercase tracking-[0.2em] text-xs text-white">
-                {turnIndicatorText(isAI, game.turn)}
-              </span>
+            <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-30 flex items-center gap-3">
+              <div className="glass rounded-full px-5 py-2 flex items-center gap-3" data-testid="turn-indicator">
+                <span className="font-hud text-xl" style={{ color: PLAYER_COLORS[game.turn], textShadow: `0 0 12px ${PLAYER_COLORS[game.turn]}` }}>{MARK_SYMBOL[game.turn]}</span>
+                <span className="font-heading uppercase tracking-[0.2em] text-xs text-white">
+                  {turnIndicatorText(isAI, game.turn)}
+                </span>
+              </div>
+              {/* Right beside the board, where a player who has just misclicked is looking. */}
+              {!isDaily && (
+                <button
+                  onClick={game.undo}
+                  disabled={!canUndo}
+                  title="Take back your last move (Ctrl+Z)"
+                  className={`rounded-full px-6 py-3 text-base font-bold transition flex items-center gap-2 ${canUndo ? "bg-[#2B4FFF] text-white hover:bg-[#4A68FF]" : "glass text-slate-500 cursor-not-allowed"}`}
+                  data-testid="undo-btn"
+                >
+                  <Undo2 className="w-5 h-5" /> Undo
+                </button>
+              )}
             </div>
           )}
         </>
@@ -679,7 +690,7 @@ function PlayInner({ N, mode, isAI, difficulty, numPlayers, user, resume, sound,
 
       <ResultOverlay
         result={game.result} isAI={isAI} history={game.history} user={user}
-        onReset={game.reset} onShare={game.shareReplay}
+        onReset={game.reset} onUndo={canUndo ? game.undo : null} onShare={game.shareReplay}
         shareUrl={game.shareUrl} copied={game.copied} shared={game.shared} setCopied={game.setCopied}
       />
     </div>

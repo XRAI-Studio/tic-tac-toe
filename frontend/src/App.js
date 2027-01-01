@@ -1,3 +1,4 @@
+import { Suspense, lazy } from "react";
 import "@/App.css";
 import { HashRouter, Routes, Route, useLocation } from "react-router-dom";
 import { AuthProvider } from "./contexts/AuthContext";
@@ -12,6 +13,11 @@ import Profile from "./pages/Profile";
 import Replay from "./pages/Replay";
 import Daily from "./pages/Daily";
 import AuthCallback from "./pages/AuthCallback";
+import { isQuestApp } from "./quest/isQuestApp";
+
+const QuestApp = lazy(() => import("./quest/QuestApp"));
+// Draws the board for store pictures. Left out of every build but the one made for that.
+const Studio = process.env.REACT_APP_STUDIO === "1" ? lazy(() => import("./store/Studio")) : null;
 
 function AppShell() {
   const location = useLocation();
@@ -30,6 +36,7 @@ function AppShell() {
         <Route path="/profile" element={<Profile />} />
         <Route path="/replay/:id" element={<Replay />} />
         <Route path="/daily" element={<Daily />} />
+        {Studio && <Route path="/studio" element={<Suspense fallback={null}><Studio /></Suspense>} />}
       </Routes>
     </>
   );
@@ -42,7 +49,7 @@ export default function App() {
         <SoundProvider>
           <HashRouter>
             <AuthProvider>
-              <AppShell />
+              {isQuestApp() ? <Suspense fallback={null}><QuestApp /></Suspense> : <AppShell />}
             </AuthProvider>
           </HashRouter>
         </SoundProvider>
