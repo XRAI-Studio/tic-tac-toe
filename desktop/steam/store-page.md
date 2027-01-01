@@ -14,7 +14,7 @@ Ready to paste into Steamworks. Items marked **Yours** need your answer.
 | Languages | English, interface only |
 | Player options | Single-player, Shared/Split Screen PvP (players take turns at one computer) |
 | Controller support | None. Mouse, with a few keyboard shortcuts |
-| Price | **Yours.** Free, or a price for Steam to review |
+| Price | **Yours.** See the price notes below |
 | Release date | **Yours.** At least 30 days after paying the fee, and two weeks after the page goes public |
 
 ## Short description
@@ -36,7 +36,7 @@ Each level has its own color and number. Point at a square and the game names it
 
 [h2]Also in the game[/h2]
 [list]
-[*]Undo in games with friends
+[*]Undo a move you didn't mean, except in the Daily Cube
 [*]An unfinished game with friends is saved and can be resumed
 [*]Your records, kept on your computer
 [*]Replays you can share as a link
@@ -57,6 +57,21 @@ The minimum is an estimate from what the browser engine inside needs. The game h
 
 ## Tags
 Strategy, Board Game, Puzzle, Casual, 3D, Turn-Based Strategy, Local Multiplayer, Singleplayer, Minimalist, Logic, Abstract, Family Friendly, PvE, PvP, Relaxing
+
+## Price notes
+The closest games on Steam, as their store pages showed on January 1, 2027 or in a recent saved copy:
+
+| Game | What it is | Full price | Reviews |
+|---|---|---|---|
+| MultiDimensional 4-in-a-row | 4-in-a-row in up to six dimensions, online play | $4.99 | 3 |
+| Tic-Tac-Toe Dimensions | Tic-tac-toe in up to six dimensions, online play, puzzles | $2.99 | 0 |
+| TicTacTix | Flat tic-tac-toe on growing boards | $1.99 | 2 |
+| TicTacToeTwo | Tic-tac-toe with pieces that cover smaller ones | $1.99 | 0 |
+| Tic Tactic | Tic-tac-toe turned into a card-battle adventure | $7.99 | 23 |
+
+**Suggestion: $2.99**, yours to decide. It matches the closest game, and the themed boards make up for having no online play. Steam's lowest price is about $0.99, and $1.99 or more allows sales of up to 75% off.
+
+The review counts are low, which suggests that few copies of these games were sold. At $2.99 it takes at least 335 sales for the game to reach the $1,000 at which Steam pays back the $100 fee. The price can't change in the first 30 days.
 
 ## Content survey
 No violence, sex, drugs, gambling, strong language, user-made content, chat or purchases. The survey is your statement to Valve, so read the questions yourself and press submit.

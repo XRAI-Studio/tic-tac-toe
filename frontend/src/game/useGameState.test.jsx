@@ -106,3 +106,18 @@ test("where undo is not allowed, as in the Daily Cube, every move stands", () =>
   act(() => seen.game.undo());
   expect(seen.game.history[0]).toEqual({ player: 0, flat: 0 });
 });
+
+test("a game against the computer leaves a saved game between friends alone", () => {
+  api.delete.mockClear();
+  const user = { user_id: "u1" };
+  const seen = start({ ...VS_EASY, user });
+  act(() => seen.game.play(0));
+  act(() => seen.game.reset());
+  expect(api.delete).not.toHaveBeenCalledWith("/games/saved");
+  act(() => root.unmount());
+
+  const friends = start({ user });
+  act(() => friends.game.play(0));
+  act(() => friends.game.reset());
+  expect(api.delete).toHaveBeenCalledWith("/games/saved");
+});

@@ -32,6 +32,8 @@ Windows machine, and keeps the program as the download `Cube3-windows` on the ru
 - Records and saved games live in `%APPDATA%\Cube3` and stay when the game is updated.
 - The address `app://cube3` must never change: saved games are stored under it.
 - Shared replay links point at the web game, because that is what opens on other computers.
+- The build stops if a package's licence hasn't been read and allowed (`scripts/notices.js`), and
+  ships every licence text in `THIRD-PARTY-NOTICES.txt`.
 - The headset mode is off here. It belongs to the web and Meta versions.
 - There is no Steam SDK inside, so no achievements or cloud saves. Steam installs, updates and
   launches the game without it.

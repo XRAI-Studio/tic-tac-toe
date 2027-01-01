@@ -6,7 +6,7 @@ const path = require("path");
 const { fileFor } = require("../src/files");
 const { FIRST_RUN, fitTo, loadState, zoomFor } = require("../src/windowState");
 const { localHtml, localCss } = require("../scripts/prepare");
-const { shippedPackages } = require("../scripts/notices");
+const { licenceOf, shippedPackages } = require("../scripts/notices");
 
 const dir = path.resolve("/games/cube3");
 
@@ -68,4 +68,12 @@ test("the licence list names packages, however deep they sit", () => {
     "../node_modules/tunnel-rat/node_modules/zustand/c.js", "../node_modules/three/src/d.js", "../node_modules/src/e.ts"];
   assert.deepEqual(shippedPackages([{ sources }]), ["node_modules/@react-three/fiber", "node_modules/three",
     "node_modules/three-stdlib", "node_modules/tunnel-rat/node_modules/zustand"]);
+});
+
+test("a package with an unread or missing licence stops the build", () => {
+  assert.equal(licenceOf({ name: "three", license: "MIT" }, "text").name, "MIT");
+  assert.match(licenceOf({ name: "@react-three/fiber", license: "MIT" }, null).text, /Poimandres[^]*free of charge/);
+  assert.throws(() => licenceOf({ name: "new-thing", license: "GPL-3.0" }, "text"), /Read the licence/);
+  assert.throws(() => licenceOf({ name: "@react-three/xr", license: "SEE LICENSE IN LICENSE" }, "other terms"), /Read the licence/);
+  assert.throws(() => licenceOf({ name: "new-thing", license: "MIT" }, null), /without its licence/);
 });
