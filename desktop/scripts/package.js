@@ -1,5 +1,4 @@
 // Puts the game and the Windows runtime together in desktop/out/Cube3-win32-x64.
-// Run it on Windows: setting the program's icon and name needs Windows tools.
 const fs = require("fs");
 const path = require("path");
 const pkg = require("../package.json");

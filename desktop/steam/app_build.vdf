@@ -1,0 +1,25 @@
+// Tells Steam's upload tool what to send. Put this file in the Steamworks SDK at
+// tools\ContentBuilder\scripts, and the contents of Cube3-win32-x64 in
+// tools\ContentBuilder\content\Cube3.
+// Replace APP_ID with the game's number on Steam, and DEPOT_ID with its depot number
+// (usually the next number up). The upload stays invisible to players until someone sets it
+// live in Steamworks, because "SetLive" is not used here.
+"AppBuild"
+{
+	"AppID" "APP_ID"
+	"Desc" "Cube3 1.0.0"
+	"ContentRoot" "..\content\Cube3\"
+	"BuildOutput" "..\output\"
+	"Depots"
+	{
+		"DEPOT_ID"
+		{
+			"FileMapping"
+			{
+				"LocalPath" "*"
+				"DepotPath" "."
+				"recursive" "1"
+			}
+		}
+	}
+}

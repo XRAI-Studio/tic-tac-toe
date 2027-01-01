@@ -102,7 +102,11 @@ async function main() {
   await page.getByTestId("desktop-fullscreen").click();
   await page.waitForTimeout(1500);
   assert.equal(await full(), true, "the full screen button did nothing");
-  await page.keyboard.press("F11");
+  // Sent through the window, as a real key press is. The test tool's own key presses go
+  // straight to the page and never reach the window.
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0].webContents.sendInputEvent({ type: "keyDown", keyCode: "F11" });
+  });
   await page.waitForTimeout(1500);
   assert.equal(await full(), false, "F11 did nothing");
 
