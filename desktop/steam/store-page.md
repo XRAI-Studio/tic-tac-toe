@@ -109,7 +109,7 @@ No violence, sex, drugs, gambling, strong language, user-made content, chat or p
 ### AI question
 **Yours to confirm.** Steam asks whether AI tools made anything that ships in the game or on its store page. They did here, so the honest answer is yes, under "pre-generated". Nothing is made by AI while the game runs: the computer player is ordinary game logic, which isn't what Steam is asking about. Suggested wording, shown publicly on the store page:
 
-> AI tools were used to write the game's code, which draws the board, pieces and sounds, and to help with the in-game text, the icon, the store pictures and this page. The game does not generate any content with AI while you play.
+> AI tools were used to write the game's code, which draws the board, pieces and sounds, and to help with the in-game text, the icon, the store pictures, the trailer with its music, and this page. The game does not generate any content with AI while you play.
 
 ## Steamworks settings
 | Setting | Entry |
