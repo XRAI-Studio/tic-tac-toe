@@ -4,7 +4,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { fileFor } = require("../src/files");
-const { FIRST_RUN, loadState } = require("../src/windowState");
+const { FIRST_RUN, fitTo, loadState, zoomFor } = require("../src/windowState");
 const { localHtml, localCss } = require("../scripts/prepare");
 const { shippedPackages } = require("../scripts/notices");
 
@@ -43,6 +43,14 @@ test("the window comes back where it was, unless that screen is gone", (t) => {
   const moved = loadState(file, screens);
   assert.equal("x" in moved, false);
   assert.equal(moved.width, 1200);
+});
+
+test("the game fits a small laptop screen", () => {
+  assert.deepEqual(fitTo({ width: 1093, height: 566 }, { width: 1280, height: 800 }), { width: 1093, height: 566 });
+  assert.deepEqual(fitTo({ width: 1920, height: 1040 }, { width: 1280, height: 800 }), { width: 1280, height: 800 });
+  assert.equal(zoomFor(1000), 1);
+  assert.ok(zoomFor(535) < 0.7 && zoomFor(535) > 0.68);
+  assert.equal(zoomFor(100), 0.6);
 });
 
 test("Google's fonts are replaced by the shipped ones", () => {

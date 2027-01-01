@@ -1,6 +1,9 @@
 // Remembers the window's size, place and full-screen setting between runs.
 const fs = require("fs");
 
+// The game's side panels need this much room. In a shorter window everything is drawn smaller.
+const FULL_SIZE_HEIGHT = 770;
+const SMALLEST_ZOOM = 0.6;
 const FIRST_RUN = { width: 1280, height: 800, maximized: true, fullscreen: false };
 
 function overlaps(a, b) {
@@ -33,11 +36,21 @@ function loadState(file, screens) {
   return state;
 }
 
-function saveState(file, win) {
+/** Trims a size to the screen it will open on, for small laptops and unplugged monitors. */
+function fitTo(screen, { width, height }) {
+  return { width: Math.min(width, screen.width), height: Math.min(height, screen.height) };
+}
+
+/** How large to draw the game in a window whose inside is `height` tall. */
+function zoomFor(height) {
+  return Math.min(1, Math.max(SMALLEST_ZOOM, height / FULL_SIZE_HEIGHT));
+}
+
+function saveState(file, win, maximized) {
   try {
     fs.writeFileSync(file, JSON.stringify({
       ...win.getNormalBounds(),
-      maximized: win.isMaximized(),
+      maximized,
       fullscreen: win.isFullScreen(),
     }));
   } catch {
@@ -45,4 +58,4 @@ function saveState(file, win) {
   }
 }
 
-module.exports = { FIRST_RUN, loadState, saveState };
+module.exports = { FIRST_RUN, fitTo, loadState, saveState, zoomFor };

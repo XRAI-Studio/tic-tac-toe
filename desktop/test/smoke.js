@@ -98,6 +98,18 @@ async function main() {
   await page.waitForTimeout(1000);
   await shot(page, "5-two-players");
 
+  // A small laptop: the tallest panel must still be wholly on screen
+  await app.evaluate(({ BrowserWindow }) => {
+    const w = BrowserWindow.getAllWindows()[0];
+    w.unmaximize();
+    w.setContentSize(1093, 560);
+  });
+  await page.waitForTimeout(1000);
+  const panel = await page.getByTestId("level-picker").boundingBox();
+  const inside = await page.evaluate(() => window.innerHeight);
+  assert.ok(panel.y + panel.height <= inside, `the level map ends at ${panel.y + panel.height} of ${inside}`);
+  await shot(page, "5b-small-laptop");
+
   const full = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isFullScreen());
   await page.getByTestId("desktop-fullscreen").click();
   await page.waitForTimeout(1500);

@@ -26,9 +26,9 @@ The board is a stack of see-through levels. A winning line can lie flat on one l
 
 [h2]Ways to play[/h2]
 [list]
-[*][b]Against the computer:[/b] Easy plays mostly at random, Medium watches for threats, and Hard looks several moves ahead.
+[*][b]Against the computer:[/b] Easy plays mostly at random, Medium watches for threats, and Hard thinks ahead before every move.
 [*][b]With friends:[/b] two or three players take turns at the same computer.
-[*][b]Daily Cube:[/b] beat the Hard computer player in as few moves as you can. Your best score for the day is kept.
+[*][b]Daily Cube:[/b] one scored attempt a day against the Hard computer player. Win in as few moves as you can.
 [/list]
 
 [h2]Easy to read[/h2]
@@ -37,8 +37,8 @@ Each level has its own color and number. Point at a square and the game names it
 [h2]Also in the game[/h2]
 [list]
 [*]Undo in games with friends
-[*]Unfinished games with friends are saved and can be resumed
-[*]Records and win rates, kept on your computer
+[*]An unfinished game with friends is saved and can be resumed
+[*]Your records, kept on your computer
 [*]Replays you can share as a link
 [*]Dark and light looks
 [*]Plays offline, with no account beyond Steam

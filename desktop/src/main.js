@@ -4,7 +4,7 @@ const fs = require("fs/promises");
 const path = require("path");
 const { app, BrowserWindow, Menu, dialog, ipcMain, protocol, screen, session } = require("electron");
 const { SCHEME, ORIGIN, fileFor } = require("./files");
-const { loadState, saveState } = require("./windowState");
+const { fitTo, loadState, saveState, zoomFor } = require("./windowState");
 
 const GAME_DIR = path.join(__dirname, "..", "game");
 const TYPES = {
@@ -56,11 +56,15 @@ function toggleFullscreen() {
 function createWindow() {
   const stateFile = path.join(app.getPath("userData"), "window.json");
   const { maximized, fullscreen, ...bounds } = loadState(stateFile, screen.getAllDisplays().map((d) => d.workArea));
+  const area = ("x" in bounds ? screen.getDisplayMatching(bounds) : screen.getPrimaryDisplay()).workArea;
+  // Below 768 wide the game switches to its phone layout.
+  const least = fitTo(area, { width: 960, height: 600 });
+  let wasMaximized = maximized;
   win = new BrowserWindow({
     ...bounds,
-    // Below 768 wide the game switches to its phone layout.
-    minWidth: 960,
-    minHeight: 640,
+    ...fitTo(area, bounds),
+    minWidth: least.width,
+    minHeight: least.height,
     fullscreen,
     show: false,
     backgroundColor: "#000000",
@@ -71,16 +75,22 @@ function createWindow() {
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
-      spellcheck: false, // it would download word lists
+      spellcheck: false,
       devTools: !app.isPackaged,
     },
   });
   if (maximized && !fullscreen) win.maximize();
   win.once("ready-to-show", () => win.show());
-  win.on("close", () => saveState(stateFile, win));
+  win.on("maximize", () => { wasMaximized = true; });
+  win.on("unmaximize", () => { if (!win.isFullScreen()) wasMaximized = false; });
+  win.on("leave-full-screen", () => { if (wasMaximized) win.maximize(); });
+  win.on("close", () => saveState(stateFile, win, wasMaximized));
   win.on("closed", () => { win = null; });
 
   const page = win.webContents;
+  const fitGame = () => page.setZoomFactor(zoomFor(win.getContentSize()[1]));
+  win.on("resize", fitGame);
+  page.on("did-finish-load", fitGame);
   page.setWindowOpenHandler(() => ({ action: "deny" }));
   page.on("will-navigate", (event) => {
     if (!event.url.startsWith(`${ORIGIN}/`)) event.preventDefault();
@@ -118,6 +128,7 @@ if (!app.requestSingleInstanceLock()) {
     Menu.setApplicationMenu(null);
     protocol.handle(SCHEME, serve);
     const ses = session.defaultSession;
+    ses.setSpellCheckerLanguages([]); // or it fetches a word list as the game opens
     ses.webRequest.onBeforeRequest({ urls: ["http://*/*", "https://*/*", "ws://*/*", "wss://*/*"] },
       (_details, done) => done({ cancel: true }));
     // Copying a replay link is the one permission the game uses.
