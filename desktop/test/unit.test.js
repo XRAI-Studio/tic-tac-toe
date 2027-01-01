@@ -47,7 +47,7 @@ test("the window comes back where it was, unless that screen is gone", (t) => {
 
 test("Google's fonts are replaced by the shipped ones", () => {
   const html = localHtml('<head><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/><link href="https://fonts.googleapis.com/css2?family=Inter" rel="stylesheet"/><link href="/static/css/main.css" rel="stylesheet"></head>');
-  assert.equal(html, '<head><link href="/static/css/main.css" rel="stylesheet"><link href="/fonts/fonts.css" rel="stylesheet"></head>');
+  assert.equal(html, '<head><link href="/static/css/main.css" rel="stylesheet"><link href="/desktop.css" rel="stylesheet"></head>');
   const rest = "body{margin:0}";
   const address = "https://fonts.googleapis.com/css2?family=Outfit:wght@300;400&family=Orbitron:wght@400;900&display=swap";
   for (const form of [`@import url('${address}');`, `@import url(${address});`, `@import "${address}";`]) {

@@ -16,11 +16,21 @@ const FONTS = [
   { name: "Orbitron", dir: "orbitron", weights: [400, 500, 600, 700, 800, 900] },
 ];
 
+// A dark, slim scroll bar in place of Windows' white one, and no stray scroll bar on the board.
+const WINDOW_STYLE = `
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(43,79,255,.35);border-radius:5px}
+::-webkit-scrollbar-thumb:hover{background:rgba(43,79,255,.6)}
+html{background:var(--cube-bg)}
+[data-testid="main-navbar"]{margin-bottom:-1px}
+`;
+
 /** Takes the Google Fonts links out of the page and points it at the fonts shipped with it. */
 function localHtml(html) {
   const out = html.replace(/<link\b[^>]*fonts\.(?:googleapis|gstatic)\.com[^>]*>/g, "");
   if (!out.includes("</head>")) throw new Error("index.html has no </head>");
-  return out.replace("</head>", '<link href="/fonts/fonts.css" rel="stylesheet"></head>');
+  return out.replace("</head>", '<link href="/desktop.css" rel="stylesheet"></head>');
 }
 
 /** Takes the Google Fonts import out of the styles. The address itself contains semicolons. */
@@ -74,7 +84,7 @@ function main() {
     }
     fs.copyFileSync(path.join(from, "LICENSE"), path.join(fontDir, `${dir}-LICENSE.txt`));
   }
-  fs.writeFileSync(path.join(fontDir, "fonts.css"), rules.join("\n"));
+  fs.writeFileSync(path.join(GAME, "desktop.css"), rules.join("\n") + WINDOW_STYLE);
 
   fs.cpSync(path.join(ROOT, "src"), path.join(STAGE, "src"), { recursive: true });
   fs.copyFileSync(path.join(ROOT, "icon.png"), path.join(STAGE, "icon.png"));
