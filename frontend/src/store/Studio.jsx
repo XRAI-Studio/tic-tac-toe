@@ -6,9 +6,10 @@ import { emptyBoard, idx } from "../game/logic";
 // Draws the real board on a see-through background, so that the store pictures show the actual
 // game. Only in builds made with REACT_APP_STUDIO=1; the published site does not contain it.
 // Open #/studio?s={...} with: N, moves [[player, level, row, col], …] counted from 1,
-// win (cells in the same form), cam, look, fov, spread, hover.
+// win (cells in the same form), cam, look, fov, spread, hover, and clean to leave the
+// level names off, for artwork that may carry no words but the title.
 
-function Shot({ cam, look, fov }) {
+function Shot({ cam, look, fov, clean }) {
   const camera = useThree((s) => s.camera);
   useEffect(() => {
     camera.position.set(...cam);
@@ -19,7 +20,10 @@ function Shot({ cam, look, fov }) {
     camera.updateProjectionMatrix();
   }, [camera, cam, look, fov]);
   // Labels are drawn with a web font and levels glide into place, so let both settle.
-  useFrame(({ clock }) => { if (clock.elapsedTime > 1.5) window.__shotReady = true; });
+  useFrame(({ clock, scene }) => {
+    if (clean) scene.traverse((o) => { if (o.isSprite) o.visible = false; });
+    if (clock.elapsedTime > 1.5) window.__shotReady = true;
+  });
   return null;
 }
 

@@ -82,17 +82,17 @@ const MENU_STEP = { x: 0.092, y: 0.044 };
 /** The headset app's choices, in rows of buttons. There is no flat page to go back to in the
  *  app, so everything a player can choose has to be reachable here. */
 function Menu({ position, title, rows, onQuit }) {
-  const middle = (rows.length - 1) / 2;
+  const top = 0.03; // the title is where the turn sign was, so the light bar stays in view
   return (
     <group position={position} rotation={[-Math.PI / 4, 0, 0]}>
-      <LabelPlate text={title} position={[0, (middle + 1) * MENU_STEP.y, 0]} height={0.034} background="rgba(5,5,10,0.9)" color="#FFFFFF" />
+      <LabelPlate text={title} position={[0, top, 0]} height={0.034} background="rgba(5,5,10,0.9)" color="#FFFFFF" />
       {rows.map((row, r) => row.map(({ label, selected, quits, onPress }, i) => (
         <PanelButton
           key={label}
           label={label}
           selected={selected}
           x={(i - (row.length - 1) / 2) * MENU_STEP.x}
-          y={(middle - r) * MENU_STEP.y}
+          y={top - (r + 1) * MENU_STEP.y}
           onPress={quits ? () => { onQuit(); onPress(); } : onPress}
         />
       )))}
