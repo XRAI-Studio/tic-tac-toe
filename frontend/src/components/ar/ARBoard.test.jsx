@@ -124,3 +124,20 @@ test("controllers get size buttons, a turning stick and an undo button, and hand
   expect(panel.onUndo).toHaveBeenCalledTimes(1); // once per press, however long it is held
   await r.unmount();
 });
+
+test("the panel steps through the board looks, with hands and with controllers", async () => {
+  const scene = { N: 3, board: emptyBoard(3), currentPlayer: 0, onPlay: () => {}, winningLine: null, disabled: false, exploded: true, look: "plain" };
+  const panel = {
+    status: { text: "Your turn", color: "#2B4FFF" }, moves: 2, players: 2, canUndo: true, exploded: true,
+    onUndo() {}, onToggleExplode() {}, onNewGame() {}, onLook: jest.fn(),
+  };
+  const r = await ReactThreeTestRenderer.create(<Tabletop panel={panel} scene={scene} />);
+  await r.fireEvent(byWidth(r, 0.268)[0], "pointerDown");
+  expect(panel.onLook).toHaveBeenCalledTimes(1);
+  mockInputs.now = [{ type: "controller", inputSource: { gamepad: null } }];
+  await r.update(<Tabletop panel={{ ...panel }} scene={scene} />);
+  expect(byWidth(r, 0.084)).toHaveLength(6);
+  await r.fireEvent(byWidth(r, 0.084)[5], "pointerDown");
+  expect(panel.onLook).toHaveBeenCalledTimes(2);
+  await r.unmount();
+});

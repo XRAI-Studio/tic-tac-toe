@@ -7,6 +7,7 @@ import {
   LEVEL_INK, LEVEL_TINTS, TILE_THICKNESS, boardSpec, cellName, guideFor, levelY, markCenterY, tileCenter, traySize,
 } from "../../game/boardLayout";
 import { LabelSprite } from "./Label";
+import LookLayer, { useLookArt } from "./LookLayer";
 import Mark from "./Mark";
 
 const noRaycast = () => null;
@@ -41,7 +42,7 @@ function tileLook({ value, guide, isWinning, tint }) {
 }
 
 const Cell = memo(function Cell({
-  N, flat, value, currentPlayer, guide, isWinning, isLast, dim, faded, disabled, tint, pickOn, onPick, onTouch, onEnter, onLeave,
+  N, flat, value, currentPlayer, guide, isWinning, isLast, dim, faded, disabled, tint, pickOn, dressed, onPick, onTouch, onEnter, onLeave,
 }) {
   const { step, tile, mark } = boardSpec(N);
   const { x, z } = tileCenter(N, Math.floor(flat / N) % N, flat % N);
@@ -91,7 +92,8 @@ const Cell = memo(function Cell({
           <meshBasicMaterial color={tint} transparent opacity={dim ? 0.3 : 0.95} side={THREE.DoubleSide} depthWrite={false} />
         </mesh>
       )}
-      {(value !== null || ghost) && (
+      {/* A board look draws its own pieces, all the stars in one go. */}
+      {!dressed && (value !== null || ghost) && (
         <group position={[0, markCenterY(N), 0]}>
           <Mark
             playerId={value !== null ? value : currentPlayer}
@@ -105,7 +107,7 @@ const Cell = memo(function Cell({
   );
 });
 
-function LevelTray({ N, level, tint, ink, dim, grid, target }) {
+function LevelTray({ N, level, tint, ink, dim, grid, target, dressed }) {
   const size = traySize(N);
   const edge = size / 2 + 0.34;
   const isTargetLevel = target !== null && Math.floor(target / (N * N)) === level;
@@ -130,6 +132,7 @@ function LevelTray({ N, level, tint, ink, dim, grid, target }) {
           background={tint}
           color={ink}
           opacity={fade}
+          onTop={dressed} // never behind a frame
         />
       ))}
       {isTargetLevel && rowCol.map((i) => (
@@ -166,10 +169,14 @@ function WinLine({ N, cells, color, spread, anchor }) {
  * hovered / onHover are optional: pass a state value and its setter to share the pointed-at
  * cell with other views. pickOn "press" places a piece the moment a pinch starts, for headsets,
  * where a hand drifts too much for a press and release to land on the same tile.
+ *
+ * look dresses the board (see game/boardLooks.js); scenery also paints what is behind it, which
+ * is left out in AR, where that is the player's room.
  */
 export default function BoardScene({
   N, board, currentPlayer, onPlay, winningLine, disabled, exploded, activeLevel = null, lastMove = null,
   theme = "dark", anchor = "center", pickOn = "click", hovered: hoveredProp, onHover: onHoverProp,
+  look = null, scenery = pickOn === "click",
 }) {
   const [ownHover, setOwnHover] = useState(null);
   const setHovered = onHoverProp || setOwnHover;
@@ -193,6 +200,20 @@ export default function BoardScene({
       if (g) g.position.y = levelY(N, l, spreadNow.current, anchor);
     });
   });
+
+  const art = useLookArt(look);
+  const footY = useCallback((spread) => levelY(N, 0, spread, anchor), [N, anchor]);
+  const pieces = useMemo(() => {
+    if (!art) return [];
+    const list = [];
+    board.forEach((player, flat) => {
+      if (player === null) return;
+      const won = winSet.has(flat), dim = activeLevel !== null && activeLevel !== Math.floor(flat / (N * N));
+      list.push({ flat, player, won, faded: dim || (!!winningLine && !won) });
+    });
+    if (hovered !== null && board[hovered] === null && !disabled) list.push({ flat: hovered, player: currentPlayer, faded: true });
+    return list;
+  }, [art, board, winSet, winningLine, activeLevel, N, hovered, disabled, currentPlayer]);
 
   // Leaving a tile only clears the guide if the same pointer is still on that tile: the next
   // tile can be entered before this one is left, and a headset has a pointer for each hand.
@@ -249,7 +270,7 @@ export default function BoardScene({
             ref={(el) => { levelRefs.current[l] = el; }}
             position={[0, levelY(N, l, exploded ? 1 : 0, anchor), 0]}
           >
-            <LevelTray N={N} level={l} tint={tints[l]} ink={LEVEL_INK[theme] || LEVEL_INK.dark} dim={dim} grid={grid} target={target} />
+            <LevelTray N={N} level={l} tint={tints[l]} ink={LEVEL_INK[theme] || LEVEL_INK.dark} dim={dim} grid={grid} target={target} dressed={!!art} />
             {Array.from({ length: N * N }, (_, i) => {
               const flat = l * N * N + i;
               return (
@@ -267,6 +288,7 @@ export default function BoardScene({
                   disabled={disabled}
                   tint={tints[l]}
                   pickOn={pickOn}
+                  dressed={!!art}
                   onPick={onPick}
                   onTouch={onTouch}
                   onEnter={onEnter}
@@ -288,6 +310,7 @@ export default function BoardScene({
           </group>
         );
       })}
+      {art && <LookLayer art={art} N={N} tints={tints} pieces={pieces} spread={spreadNow} footY={footY} scenery={scenery} />}
       {winningLine && (
         <WinLine N={N} cells={winningLine} color={PLAYER_COLORS[board[winningLine[0]]]} spread={exploded ? 1 : 0} anchor={anchor} />
       )}

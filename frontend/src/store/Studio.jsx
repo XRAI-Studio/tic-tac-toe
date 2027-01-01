@@ -6,7 +6,8 @@ import { emptyBoard, idx } from "../game/logic";
 // Draws the real board on a see-through background, so that the store pictures show the actual
 // game. Only in builds made with REACT_APP_STUDIO=1; the published site does not contain it.
 // Open #/studio?s={...} with: N, moves [[player, level, row, col], …] counted from 1,
-// win (cells in the same form), cam, look, fov, spread, hover, and clean to leave the
+// win (cells in the same form), cam, look (the point looked at), dress (a board look: bamboo,
+// jail or space), scenery (false keeps the background see-through), fov, spread, hover, and clean to leave the
 // level names off, for artwork that may carry no words but the title; bare draws the pieces alone.
 
 function Shot({ cam, look, fov, clean, bare }) {
@@ -46,6 +47,7 @@ export default function Studio() {
         <BoardLights />
         <BoardScene
           N={shot.N} board={board} currentPlayer={shot.player ?? 0} onPlay={() => {}} exploded={shot.spread} theme="dark"
+          look={shot.dress} scenery={shot.scenery !== false}
           winningLine={shot.win ? shot.win.map(flat) : null} disabled={!shot.hover}
           hovered={shot.hover ? flat(shot.hover) : null} onHover={() => {}}
         />

@@ -2,20 +2,21 @@ import { useEffect } from "react";
 import { Canvas, useThree } from "@react-three/fiber";
 import { TrackballControls, PerspectiveCamera } from "@react-three/drei";
 import { EffectComposer, Bloom } from "@react-three/postprocessing";
-import { cameraFraming } from "../game/boardLayout";
+import { ZOOM_LIMIT, cameraFraming } from "../game/boardLayout";
+import { lookById } from "../game/boardLooks";
 import BoardScene, { BoardLights } from "./board/BoardScene";
 
 const NOTHING_COVERED = { top: 0, bottom: 0 };
 
 /** Frames the whole spread-out board for the current window shape, on start, when the window
  *  changes shape, and again whenever `resetToken` changes (the Reset View button). */
-function FramedCamera({ N, resetToken, covered }) {
+function FramedCamera({ N, resetToken, covered, room }) {
   const camera = useThree((s) => s.camera);
   const controls = useThree((s) => s.controls);
   const width = useThree((s) => s.size.width);
   const height = useThree((s) => s.size.height);
   useEffect(() => {
-    const { dist, fov, shift } = cameraFraming(N, width, height, covered);
+    const { dist, fov, shift } = cameraFraming(N, width, height, covered, room);
     controls?.reset?.();
     // Looking down at about 30 degrees keeps every level's floor in view, and standing only a
     // little to the side keeps the long spikes of a star looking like an X.
@@ -26,7 +27,7 @@ function FramedCamera({ N, resetToken, covered }) {
     if (shift) camera.setViewOffset(width, height, 0, shift, width, height);
     else camera.clearViewOffset();
     camera.updateProjectionMatrix();
-  }, [N, width, height, resetToken, covered, camera, controls]);
+  }, [N, width, height, resetToken, covered, room, camera, controls]);
   return null;
 }
 
@@ -41,7 +42,7 @@ export default function Board3D({ N, resetToken, covered = NOTHING_COVERED, paus
       data-testid="board-canvas"
     >
       <PerspectiveCamera makeDefault position={[6, 5, 7]} fov={42} />
-      <FramedCamera N={N} resetToken={resetToken} covered={covered} />
+      <FramedCamera N={N} resetToken={resetToken} covered={covered} room={lookById(scene.look).room} />
       <BoardLights />
       <BoardScene N={N} {...scene} />
       {/* TrackballControls: full 3-axis rotation including roll (z-axis). Pinch + scroll zoom. */}
@@ -52,7 +53,7 @@ export default function Board3D({ N, resetToken, covered = NOTHING_COVERED, paus
         panSpeed={0.4}
         noPan={false}
         minDistance={4}
-        maxDistance={45}
+        maxDistance={ZOOM_LIMIT}
         dynamicDampingFactor={0.15}
         staticMoving={false}
       />

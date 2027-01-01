@@ -7,6 +7,7 @@ A 3D tic-tac-toe game that runs entirely in the browser. Play it at
 - **Modes**: pass-and-play for 2 or 3 players, or an AI opponent (Easy, Medium, Hard with alpha-beta pruning)
 - **3D**: react-three-fiber canvas with drag-rotate and scroll-zoom. Each level is its own see-through tray with a colour and an L-number, pieces (a spiky star, an orb and, for a third player, a pyramid) stand on their squares, and pointing at a square names it ("Level 2 · Row 1 · Col 3") and lights its row, column and stack
 - **Level map**: every level drawn flat beside the board, for a sure answer whichever way the board is turned
+- **Board looks**: the plain board, a lashed bamboo frame, a rusty jail cage or a space station, each with its own star, orb and pyramid. Walls sink out of the way on your side, and a look changes only the dressing, never the game
 - **AR on Meta Quest**: open the game in the headset's own browser, start a match and press "Play in AR". The board stands in your real room at table size
 - **Undo**: a large button beside the board, in AR, or Ctrl+Z. Against the computer it takes back your move and its reply, and it also works after a game has ended. The Daily Cube has no undo, because it is scored on moves
 - **Extras**: auto-save and resume, Daily Cube challenge, shareable replays, sound effects, dark and light themes
@@ -61,6 +62,22 @@ map, so there is no app to install and it is the same game with the same rules a
 
 The "Play in AR" button shows only where the browser reports AR support. AR needs https, or
 `localhost`. The code is in `frontend/src/components/ar/`, and is downloaded only on such devices.
+
+## Board looks
+A look is a frame round the levels, some life around it and a set of pieces. The squares, the
+level colours and the rules are the same in all of them, and the choice is kept on the device.
+
+- `frontend/src/game/boardLooks.js`: the list of looks with their names and sizes
+- `frontend/src/looks/`: the art, one file for each look, drawn in code and downloaded only when
+  a look is chosen
+- `frontend/src/looks/kit.js`: how it stays light. A length of bamboo or a bar is stored once,
+  and each copy is only a place, a size and a colour. Swaying is done by the graphics chip, so
+  nothing is rebuilt while it moves. `looks.test.js` holds each look to a size limit
+- `frontend/src/components/board/LookLayer.jsx`: puts the chosen look on the board, on the flat
+  page and in AR. In AR it leaves the painted background out, and the board stands a little
+  higher so that the frame's foot rests on the table
+
+If the device asks for reduced motion, the looks stand still.
 
 ## Routes
 | Route          | Description                                    |
