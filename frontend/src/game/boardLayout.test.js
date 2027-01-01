@@ -8,7 +8,7 @@ describe.each([3, 4])("a %i-level board", (N) => {
     for (const spread of [0, 0.5, 1]) {
       for (let l = 1; l < N; l++) {
         const gap = levelY(N, l, spread) - levelY(N, l - 1, spread);
-        // The pointing area on a tile is half a step tall, so it must fit in the gap.
+        // In a headset the space to pinch in is half a step tall, so it must fit in the gap.
         expect(gap).toBeGreaterThan(boardSpec(N).step * 0.5);
       }
     }

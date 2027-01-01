@@ -10,6 +10,10 @@ import { LabelSprite } from "./Label";
 import Mark from "./Mark";
 
 const noRaycast = () => null;
+// Which headset pointers meet a shape. A hand inside the board is a "grab" pointer, and the
+// beam from a hand or controller is not. The flat page has neither and ignores this.
+const BEAMS = { deny: "grab" };
+const REACHING_IN = { allow: "grab" };
 
 /** The lines of one level's grid, merged into a single shape so a level costs one draw. */
 function buildGridGeometry(N) {
@@ -42,25 +46,38 @@ const Cell = memo(function Cell({
   const { step, tile, mark } = boardSpec(N);
   const { x, z } = tileCenter(N, Math.floor(flat / N) % N, flat % N);
   const look = tileLook({ value, guide, isWinning, tint });
-  const hitHeight = step * 0.5;
   const ghost = value === null && guide === "target" && !disabled;
+  const byClick = pickOn === "click";
+  const pointing = {
+    onPointerOver: (e) => { e.stopPropagation(); onEnter(flat, e.pointerId); },
+    onPointerOut: (e) => onLeave(flat, e.pointerId),
+    onClick: byClick ? (e) => { e.stopPropagation(); onPick(flat, e); } : undefined,
+    onPointerDown: byClick ? (e) => onTouch(flat, e) : (e) => { e.stopPropagation(); onPick(flat, e); },
+    onPointerUp: byClick ? (e) => onTouch(flat, e) : undefined,
+  };
 
   return (
     <group position={[x, 0, z]}>
-      {/* The part you point at: a low, unseen block on the tile. It is far shorter than the
-          gap to the next level, so a level never blocks aim at the one behind it. */}
+      {/* The parts you point at, unseen. Pointing, by mouse, finger or a headset's beam, meets
+          the square itself: anything taller stands in front of the square behind it and takes
+          its clicks. Only a piece gets a shape of its own, just its size. */}
       {!dim && (
-        <mesh
-          visible={false}
-          position={[0, hitHeight / 2, 0]}
-          onPointerOver={(e) => { e.stopPropagation(); onEnter(flat, e.pointerId); }}
-          onPointerOut={(e) => onLeave(flat, e.pointerId)}
-          onClick={pickOn === "click" ? (e) => { e.stopPropagation(); onPick(flat, e); } : undefined}
-          onPointerDown={pickOn === "click" ? (e) => onTouch(flat, e) : (e) => { e.stopPropagation(); onPick(flat, e); }}
-          onPointerUp={pickOn === "click" ? (e) => onTouch(flat, e) : undefined}
-        >
-          <boxGeometry args={[step * 0.98, hitHeight, step * 0.98]} />
-        </mesh>
+        <>
+          <mesh name="square" visible={false} pointerEventsType={BEAMS} {...pointing}>
+            <boxGeometry args={[step * 0.98, TILE_THICKNESS, step * 0.98]} />
+          </mesh>
+          {value !== null && (
+            <mesh name="piece" visible={false} position={[0, markCenterY(N), 0]} pointerEventsType={BEAMS} {...pointing}>
+              <sphereGeometry args={[mark, 12, 8]} />
+            </mesh>
+          )}
+          {/* In a headset, pinching anywhere in the space above the square counts too. */}
+          {pickOn === "press" && (
+            <mesh name="reach" visible={false} position={[0, step * 0.25, 0]} pointerEventsType={REACHING_IN} {...pointing}>
+              <boxGeometry args={[step * 0.98, step * 0.5, step * 0.98]} />
+            </mesh>
+          )}
+        </>
       )}
       {look && (
         <mesh raycast={noRaycast}>

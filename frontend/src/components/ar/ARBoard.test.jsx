@@ -41,7 +41,7 @@ test("a pinch in a square plays it at once, and the panel buttons work", async (
       scene={{ N: 3, board: emptyBoard(3), currentPlayer: 0, onPlay, winningLine: null, disabled: false, exploded: true }}
     />
   );
-  const squares = r.scene.findAll((n) => n.type === "Mesh" && n.instance.visible === false);
+  const squares = r.scene.findAll((n) => n.instance.name === "reach");
   expect(squares).toHaveLength(27);
   await r.fireEvent(squares[13], "pointerDown", { pointerId: 1 });
   expect(onPlay).toHaveBeenCalledWith(13);
