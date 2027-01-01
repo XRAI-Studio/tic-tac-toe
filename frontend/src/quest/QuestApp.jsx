@@ -32,6 +32,7 @@ export default function QuestApp() {
   const [enterAR, setEnterAR] = useState(null);
   const [inAR, setInAR] = useState(false);
   const [problem, setProblem] = useState(false);
+  const [licenses, setLicenses] = useState(null); // the open-source list, once asked for
 
   useEffect(() => {
     const check = navigator.xr?.isSessionSupported?.("immersive-ar") ?? Promise.resolve(false);
@@ -56,6 +57,13 @@ export default function QuestApp() {
   const onReady = useCallback((enter) => setEnterAR(() => enter), []);
   const onFail = useCallback(() => { setSupport("no"); setEnterAR(null); setInAR(false); }, []);
 
+  const showLicenses = useCallback(() => {
+    fetch(`${process.env.PUBLIC_URL}/licenses.txt`)
+      .then((r) => (r.ok ? r.text() : Promise.reject(new Error(r.status))))
+      .then(setLicenses)
+      .catch(() => setLicenses("The list didn't load. Check that the headset is online, then try again."));
+  }, []);
+
   const menu = useMemo(() => {
     if (!draft) return null;
     const pick = (change) => () => setDraft((d) => ({ ...d, ...change }));
@@ -71,11 +79,12 @@ export default function QuestApp() {
           },
           { label: muted ? "Sound off" : "Sound on", onPress: toggleMute },
           { label: "Back", onPress: () => setDraft(null) },
+          { label: "Licenses", quits: true, onPress: () => { setDraft(null); showLicenses(); } }, // too long to read in AR
           { label: "Quit", quits: true, onPress: () => window.close() },
         ],
       ],
     };
-  }, [draft, muted, toggleMute]);
+  }, [draft, muted, toggleMute, showLicenses]);
 
   return (
     <main className="min-h-screen bg-[#05050A] text-white flex flex-col items-center justify-center gap-6 p-8 text-center" data-testid="quest-app">
@@ -113,6 +122,9 @@ export default function QuestApp() {
           <button className="btn-primary text-xl" disabled={!enterAR} onClick={() => start(enterAR)} data-testid="quest-start">
             Show the board
           </button>
+          {licenses
+            ? <pre className="max-w-3xl max-h-[50vh] overflow-y-auto whitespace-pre-wrap text-left text-sm p-4 glass rounded" data-testid="licenses">{licenses}</pre>
+            : <button className="btn-ghost" onClick={showLicenses}>Open-source licenses</button>}
         </>
       )}
     </main>

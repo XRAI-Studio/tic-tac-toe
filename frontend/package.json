@@ -65,6 +65,7 @@
   "scripts": {
     "start": "craco start",
     "build": "craco build",
+    "postbuild": "node scripts/licenses.js",
     "test": "craco test"
   },
   "browserslist": {
