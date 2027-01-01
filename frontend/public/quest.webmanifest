@@ -1,0 +1,12 @@
+{
+  "name": "Cube3: 3D Tic-Tac-Toe",
+  "short_name": "Cube3",
+  "description": "Three-dimensional tic-tac-toe on a board that stands in your room.",
+  "start_url": "/tic-tac-toe/?app=quest",
+  "scope": "/tic-tac-toe/",
+  "display": "standalone",
+  "background_color": "#05050A",
+  "theme_color": "#05050A",
+  "categories": ["games"],
+  "icons": [{ "src": "/tic-tac-toe/icons/quest-512.png", "sizes": "512x512", "type": "image/png" }]
+}

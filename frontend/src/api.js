@@ -256,8 +256,9 @@ function handlePost(path, body = {}) {
   if (match(path, "/games/record")) {
     const u = getDeviceUser();
     const games = read(LS.games, []);
+    const game_id = uid();
     games.push({
-      game_id: uid(),
+      game_id,
       user_id: u.user_id,
       user_name: u.name,
       board_size: body.board_size,
@@ -268,7 +269,7 @@ function handlePost(path, body = {}) {
       created_at: new Date().toISOString(),
     });
     write(LS.games, games.slice(-500));
-    return ok({ ok: true });
+    return ok({ ok: true, game_id });
   }
 
   if (match(path, "/replays")) {
@@ -299,6 +300,11 @@ function handlePost(path, body = {}) {
 
 function handleDelete(path) {
   if (match(path, "/games/saved")) { localStorage.removeItem(LS.saved); return ok({ ok: true }); }
+  const m = match(path, "/games/:id");
+  if (m) {
+    write(LS.games, read(LS.games, []).filter((g) => g.game_id !== m.id));
+    return ok({ ok: true });
+  }
   return fail(404, "Unknown DELETE " + path);
 }
 

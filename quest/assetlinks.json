@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "studio.xrai.cube3",
+      "sha256_cert_fingerprints": [
+        "3B:29:F7:8B:0A:5F:C4:B9:9A:39:4E:00:AC:9B:EB:CC:0C:B2:DD:FA:74:84:BA:9D:70:0B:A0:9E:E2:DF:77:83"
+      ]
+    }
+  }
+]

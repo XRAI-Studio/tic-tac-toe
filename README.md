@@ -5,10 +5,11 @@ A 3D tic-tac-toe game that runs entirely in the browser. Play it at
 
 - **Boards**: Classic 3×3×3 (27 cells, 49 winning lines) and Extended 4×4×4 (64 cells, 76 lines)
 - **Modes**: pass-and-play for 2 or 3 players, or an AI opponent (Easy, Medium, Hard with alpha-beta pruning)
-- **3D**: react-three-fiber canvas with drag-rotate and scroll-zoom. Each level is its own see-through tray with a colour and an L-number, pieces lie on their squares, and pointing at a square names it ("Level 2 · Row 1 · Col 3") and lights its row, column and stack
+- **3D**: react-three-fiber canvas with drag-rotate and scroll-zoom. Each level is its own see-through tray with a colour and an L-number, pieces (a spiky star, an orb and, for a third player, a pyramid) stand on their squares, and pointing at a square names it ("Level 2 · Row 1 · Col 3") and lights its row, column and stack
 - **Level map**: every level drawn flat beside the board, for a sure answer whichever way the board is turned
 - **AR on Meta Quest**: open the game in the headset's own browser, start a match and press "Play in AR". The board stands in your real room at table size
-- **Extras**: undo (local games), auto-save and resume, Daily Cube challenge, shareable replays, sound effects, dark and light themes
+- **Undo**: a large button beside the board, in AR, or Ctrl+Z. Against the computer it takes back your move and its reply, and it also works after a game has ended. The Daily Cube has no undo, because it is scored on moves
+- **Extras**: auto-save and resume, Daily Cube challenge, shareable replays, sound effects, dark and light themes
 
 ## No backend
 
@@ -49,12 +50,14 @@ Pages, "Deploy from a branch", branch `gh-pages`). The app uses a hash router an
 AR uses WebXR, the browser's standard way to reach a headset's cameras, hand tracking and room
 map, so there is no app to install and it is the same game with the same rules and AI.
 
-| To do this | Do this |
-|---|---|
-| Place a piece | Pinch thumb and finger inside a square, or point at it and pinch. With controllers, use the trigger |
-| Move or turn the board | Pinch the light bar in front and move your hand. Near a table it settles on the top, if the headset has mapped the room |
-| Resize it | Pinch the bar with both hands and pull apart |
-| Bring it back in front of you | Hold the Meta button to re-centre |
+| To do this | With your hands | With controllers |
+|---|---|---|
+| Place a piece | Pinch inside a square, or point at it and pinch | Point at it and pull the trigger |
+| Take a move back | Pinch the big Undo button | Undo button, or A or X |
+| Move the board | Pinch the light bar in front and move your hand. Near a table it settles on the top, if the headset has mapped the room | Hold the trigger on the light bar |
+| Turn it | Turn your hand while holding the bar | Thumbstick left or right |
+| Resize it | Pinch the bar with both hands and spread them | Smaller and Bigger buttons, thumbstick up or down, or the bar with both triggers |
+| Bring it back in front of you | Hold the Meta button to re-centre | The same |
 
 The "Play in AR" button shows only where the browser reports AR support. AR needs https, or
 `localhost`. The code is in `frontend/src/components/ar/`, and is downloaded only on such devices.

@@ -1,7 +1,8 @@
 import ReactThreeTestRenderer from "@react-three/test-renderer";
 import { useState } from "react";
+import * as THREE from "three";
 import { emptyBoard, idx } from "../../game/logic";
-import { cellName } from "../../game/boardLayout";
+import { cameraFraming, cellName } from "../../game/boardLayout";
 import BoardScene from "./BoardScene";
 
 // The test page has no real canvas to draw labels on, so record what they say instead.
@@ -11,8 +12,7 @@ jest.mock("./Label", () => ({
   LabelPlate: () => null,
 }));
 
-const hitBoxes = (r) =>
-  r.scene.findAll((n) => n.type === "Mesh" && n.instance.visible === false);
+const hitBoxes = (r) => r.scene.findAll((n) => n.instance.name === "square");
 
 function Harness({ N, board, onPlay, pickOn, ...rest }) {
   const [hovered, setHovered] = useState(null);
@@ -105,7 +105,37 @@ test("draws a won game and the levels gliding apart", async () => {
   );
   await r.advanceFrames(30, 0.016);
   expect(r.scene.findAll((n) => n.instance.geometry?.type === "TubeGeometry")).toHaveLength(1);
-  expect(r.scene.findAll((n) => n.instance.geometry?.type === "TorusGeometry")).toHaveLength(3);
+  expect(r.scene.findAll((n) => n.instance.visible && n.instance.geometry?.type === "SphereGeometry")).toHaveLength(3); // orbs
+  expect(r.scene.findAll((n) => n.instance.geometry?.attributes?.position?.count === 216)).toHaveLength(1); // the star
   expect(r.scene.findAll((n) => n.instance.geometry?.type === "ConeGeometry")).toHaveLength(1);
+  await r.unmount();
+});
+
+// Clicks used to land one square too near, because the unseen blocks that catch them were tall
+// enough to hide the square behind.
+test.each([3, 4])("on a %i-level board, aiming at the middle of a square meets that square", async (N) => {
+  const r = await ReactThreeTestRenderer.create(<Harness N={N} board={emptyBoard(N)} onPlay={() => {}} />);
+  const squares = hitBoxes(r).map((n) => n.instance);
+  squares.forEach((s) => s.updateWorldMatrix(true, false));
+  const eye = new THREE.Vector3(0.32, 0.52, 0.79).setLength(cameraFraming(N, 1440, 800).dist); // the starting view
+  const wrong = squares.filter((square, flat) => {
+    const middle = square.getWorldPosition(new THREE.Vector3());
+    const aim = new THREE.Raycaster(eye, middle.sub(eye).normalize());
+    const level = Math.floor(flat / (N * N)); // levels may overlap on screen, squares of one may not
+    return aim.intersectObjects(squares.slice(level * N * N, (level + 1) * N * N))[0]?.object !== square;
+  });
+  expect(wrong).toHaveLength(0);
+  await r.unmount();
+});
+
+test("only a headset gets the tall space to pinch in, and only a piece gets a shape of its own", async () => {
+  const named = (r, name) => r.scene.findAll((n) => n.instance.name === name);
+  const board = emptyBoard(3);
+  board[4] = 0;
+  const r = await ReactThreeTestRenderer.create(<Harness N={3} board={board} onPlay={() => {}} />);
+  expect(named(r, "reach")).toHaveLength(0);
+  expect(named(r, "piece")).toHaveLength(1);
+  await r.update(<Harness N={3} board={board} onPlay={() => {}} pickOn="press" />);
+  expect(named(r, "reach")).toHaveLength(27);
   await r.unmount();
 });

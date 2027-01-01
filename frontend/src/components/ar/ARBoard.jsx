@@ -1,22 +1,26 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { IfInSessionMode, XR, createXRStore, useXR, useXRStore } from "@react-three/xr";
 import { Handle, HandleTarget } from "@react-three/handle";
 import * as THREE from "three";
+import { SIZE_LIMITS, SIZE_STEP, clampSize, hintFor, stickChange, undoHeld } from "../../game/arControls";
 import { arMetrics, placeInFront, surfaceUnder } from "../../game/arLayout";
 import BoardScene, { BoardLights } from "../board/BoardScene";
 import { LabelPlate } from "../board/Label";
+import { isQuestApp } from "../../quest/isQuestApp";
 
 // One gesture does everything: pinch. Pinching inside a square and pointing at it from
 // further away both work, and with controllers the trigger does the same job. Finger-poke is
 // off because a hand passing through the board would drop pieces by accident. No hand or
 // controller models are drawn, because the player sees their real ones.
+// Controllers also get shortcuts: the thumbstick turns and sizes the board, A or X is undo.
 const RAY = { minDistance: 0 };
 const store = createXRStore({
   hand: { model: false, touchPointer: false, grabPointer: { radius: 0.04 }, rayPointer: RAY },
   controller: { model: false, grabPointer: false, rayPointer: RAY },
   handTracking: true,
-  planeDetection: true,
+  // The store app does not ask for the room map, so there the board floats where it is put.
+  planeDetection: !isQuestApp(),
   meshDetection: false,
   anchors: false,
   hitTest: false,
@@ -29,7 +33,6 @@ const store = createXRStore({
 });
 
 const BAR_LIFT = 0.05;
-const SIZE_LIMITS = [0.6, 2];
 
 /** Real flat surfaces the headset knows about, in room coordinates. Empty unless the player
  *  has set up their room and allowed the page to use it; the board then simply floats. */
@@ -51,22 +54,22 @@ function readSurfaces(planes, frame, room) {
     .filter(Boolean);
 }
 
-function PanelButton({ label, x, onPress, disabled }) {
+function PanelButton({ label, x, y, width = 0.084, height = 0.036, color = "#121822", onPress, disabled, selected }) {
   const [over, setOver] = useState(false);
   return (
-    <group position={[x, -0.045, 0]}>
+    <group position={[x, y, 0]}>
       <mesh
         onPointerDown={disabled ? undefined : (e) => { e.stopPropagation(); onPress(); }}
         onPointerOver={() => setOver(true)}
         onPointerOut={() => setOver(false)}
       >
-        <boxGeometry args={[0.084, 0.036, 0.008]} />
-        <meshBasicMaterial color={over && !disabled ? "#2B4FFF" : "#121822"} transparent opacity={disabled ? 0.35 : 0.92} />
+        <boxGeometry args={[width, height, 0.008]} />
+        <meshBasicMaterial color={(over || selected) && !disabled ? "#4A68FF" : color} transparent opacity={disabled ? 0.35 : 0.92} />
       </mesh>
       <LabelPlate
         text={label}
         position={[0, 0, 0.006]}
-        height={0.024}
+        height={Math.min(height * 0.67, 0.04)}
         background="rgba(0,0,0,0)"
         color={disabled ? "#64748B" : "#FFFFFF"}
       />
@@ -74,19 +77,56 @@ function PanelButton({ label, x, onPress, disabled }) {
   );
 }
 
-/** Whose turn it is, and the buttons, on a small panel tilted up at the player. */
-function Panel({ position, status, hint, canUndo, exploded, onUndo, onToggleExplode, onNewGame }) {
+const MENU_STEP = { x: 0.092, y: 0.044 };
+
+/** The headset app's choices, in rows of buttons. There is no flat page to go back to in the
+ *  app, so everything a player can choose has to be reachable here. */
+function Menu({ position, title, rows, onQuit }) {
+  const top = 0.03; // the title is where the turn sign was, so the light bar stays in view
+  return (
+    <group position={position} rotation={[-Math.PI / 4, 0, 0]}>
+      <LabelPlate text={title} position={[0, top, 0]} height={0.034} background="rgba(5,5,10,0.9)" color="#FFFFFF" />
+      {rows.map((row, r) => row.map(({ label, selected, quits, onPress }, i) => (
+        <PanelButton
+          key={label}
+          label={label}
+          selected={selected}
+          x={(i - (row.length - 1) / 2) * MENU_STEP.x}
+          y={top - (r + 1) * MENU_STEP.y}
+          onPress={quits ? () => { onQuit(); onPress(); } : onPress}
+        />
+      )))}
+    </group>
+  );
+}
+
+/** Whose turn it is, and the buttons, on a small panel tilted up at the player. Undo is the
+ *  big one: a piece in the wrong square has to be easy to take back. Size buttons are for
+ *  controllers only, since two hands on the bar are easier when there is nothing in them. */
+function Panel({ position, status, hint, controllers, canUndo, exploded, menu, onUndo, onToggleExplode, onNewGame, onMenu, onResize }) {
   const xr = useXRStore();
+  const leave = () => xr.getState().session?.end();
+  if (menu) return <Menu position={position} {...menu} onQuit={leave} />;
+  const row = controllers ? -0.043 : -0.065;
   return (
     <group position={position} rotation={[-Math.PI / 4, 0, 0]}>
       <LabelPlate text={status.text} position={[0, 0.03, 0]} height={0.04} background="rgba(5,5,10,0.9)" color="#FFFFFF" border={status.color} />
       {hint && (
         <LabelPlate text={hint} position={[0, -0.005, 0]} height={0.022} background="rgba(5,5,10,0.75)" color="#CBD5E1" />
       )}
-      <PanelButton label="Undo" x={-0.138} disabled={!canUndo} onPress={onUndo} />
-      <PanelButton label={exploded ? "Stack" : "Spread"} x={-0.046} onPress={onToggleExplode} />
-      <PanelButton label="New game" x={0.046} onPress={onNewGame} />
-      <PanelButton label="Exit AR" x={0.138} onPress={() => xr.getState().session?.end()} />
+      <PanelButton
+        label="Undo" x={-0.145} y={-0.065} width={0.17} height={0.08}
+        color={canUndo ? "#2B4FFF" : undefined} disabled={!canUndo} onPress={onUndo}
+      />
+      <PanelButton label={exploded ? "Stack" : "Spread"} x={-0.01} y={row} onPress={onToggleExplode} />
+      <PanelButton label="New game" x={0.082} y={row} onPress={onNewGame} />
+      <PanelButton label={onMenu ? "Menu" : "Exit AR"} x={0.174} y={row} onPress={onMenu || leave} />
+      {controllers && (
+        <>
+          <PanelButton label="− Smaller" x={-0.01} y={-0.087} onPress={() => onResize(1 / SIZE_STEP)} />
+          <PanelButton label="+ Bigger" x={0.082} y={-0.087} onPress={() => onResize(SIZE_STEP)} />
+        </>
+      )}
     </group>
   );
 }
@@ -101,6 +141,18 @@ export function Tabletop({ scene, panel }) {
   const visibility = useXR((s) => s.visibilityState);
   const room = useXR((s) => s.originReferenceSpace);
   const { scale, width } = arMetrics(scene.N);
+  // Follows what the player is holding, also when they put the controllers down mid-game.
+  const inputs = useXR((s) => s.inputSourceStates);
+  const controllers = useMemo(() => inputs.filter((i) => i.type === "controller"), [inputs]);
+  const [resized, setResized] = useState(false);
+  const undoWasHeld = useRef(false);
+
+  const resize = (factor) => {
+    const group = rig.current;
+    if (!group || factor === 1) return;
+    group.scale.setScalar(clampSize(group.scale.x * factor));
+    setResized(true);
+  };
 
   // Unseen until it has a place to stand, rather than flashing up at the player's feet.
   useLayoutEffect(() => { if (rig.current) rig.current.visible = false; }, []);
@@ -117,6 +169,19 @@ export function Tabletop({ scene, panel }) {
     room.addEventListener("reset", again);
     return () => room.removeEventListener("reset", again);
   }, [room]);
+
+  // Thumbsticks and the undo button. They rest while the bar is held, which moves the board too.
+  useFrame((_, dt) => {
+    const pads = controllers.map((c) => c.inputSource.gamepad);
+    const held = undoHeld(pads);
+    const pressed = held && !undoWasHeld.current;
+    undoWasHeld.current = held;
+    if (visibility !== "visible" || !rig.current || handle.current?.getState()) return;
+    const { turn, size } = stickChange(pads, Math.min(dt, 0.1));
+    if (turn) rig.current.rotateY(turn);
+    resize(size);
+    if (pressed && panel.canUndo && !panel.menu) panel.onUndo();
+  });
 
   useFrame(({ gl }, _dt, frame) => {
     const group = rig.current;
@@ -158,6 +223,7 @@ export function Tabletop({ scene, panel }) {
           target.quaternion.copy(state.current.quaternion);
           target.scale.copy(state.current.scale);
           if (state.last) todo.current.settle = true;
+          if (!resized && Math.abs(state.current.scale.x - state.initial.scale.x) > 0.02) setResized(true);
         }}
       >
         <mesh
@@ -169,7 +235,13 @@ export function Tabletop({ scene, panel }) {
           <meshStandardMaterial color={barHot ? "#FFFFFF" : "#94A3B8"} roughness={0.4} />
         </mesh>
       </Handle>
-      <Panel position={[0, 0.03, width / 2 + 0.17]} {...panel} />
+      <Panel
+        position={[0, 0.05, width / 2 + 0.17]}
+        {...panel}
+        controllers={controllers.length > 0}
+        hint={hintFor({ moves: panel.moves, players: panel.players, controllers: controllers.length > 0, resized })}
+        onResize={resize}
+      />
     </HandleTarget>
   );
 }

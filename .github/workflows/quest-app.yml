@@ -1,0 +1,115 @@
+# Files for the Meta Quest store, made on request and when something they depend on changes.
+#   studio    a build of the site that can also draw the board for store pictures
+#   app       the headset app, built but not signed: the signing key is not kept on GitHub
+#   keep      puts both on the quest-build branch, to be signed and used from there
+# Nothing here reaches the live site or Meta.
+name: Meta Quest store files
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/quest-app.yml"
+      - "quest/**"
+      - "frontend/src/**"
+      - "frontend/public/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quest-app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  studio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run build
+        env:
+          CI: "false"
+          REACT_APP_STUDIO: "1"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: studio-site
+          path: frontend/build
+          retention-days: 7
+
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Write the Android project
+        run: |
+          mkdir -p ~/.bubblewrap served android
+          echo "{\"jdkPath\":\"$JAVA_HOME_17_X64\",\"androidSdkPath\":\"$ANDROID_HOME\"}" > ~/.bubblewrap/config.json
+          # Bubblewrap reads the icon and web manifest from the site, where this version of
+          # them may not be live yet, so it is given them from this checkout.
+          cp -r frontend/public served/tic-tac-toe
+          python3 -m http.server 8000 --bind 127.0.0.1 --directory served &
+          sed -E 's#("(webManifestUrl|iconUrl)": ")https://xrai-studio.github.io/#\1http://127.0.0.1:8000/#' quest/twa-manifest.json > android/twa-manifest.json
+          cd android
+          npx --yes @meta-quest/bubblewrap-cli@1.24.1 update --skipVersionUpgrade --fetchEngine=node-fetch
+          python3 ../quest/finish-project.py . http://127.0.0.1:8000 https://xrai-studio.github.io
+      - name: Build it
+        working-directory: android
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          chmod +x gradlew
+          ./gradlew --no-daemon -q assembleRelease
+          cp app/build/outputs/apk/release/app-release-unsigned.apk ../cube3-unsigned.apk
+      - name: Show what Meta will read from it
+        run: |
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/zipalign" -c -p 4 cube3-unsigned.apk
+          "$tools/aapt2" dump badging cube3-unsigned.apk
+          "$tools/aapt2" dump xmltree --file AndroidManifest.xml cube3-unsigned.apk | tee cube3-manifest.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: headset-app
+          path: |
+            cube3-unsigned.apk
+            cube3-manifest.txt
+          retention-days: 7
+
+  # Only this job can write to the repository, and it runs no project code.
+  keep:
+    needs: [studio, app]
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+      - name: Put the files on the quest-build branch
+        working-directory: files
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git init -q -b quest-build
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Meta Quest store files from ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" quest-build
