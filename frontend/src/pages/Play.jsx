@@ -557,7 +557,7 @@ function PlayInner({ N, mode, isAI, difficulty, numPlayers, user, resume, sound,
           }}
           panel={{
             status: arStatus,
-            hint: game.history.length < numPlayers ? "Pinch a square to play. Grab the bar to move the board." : null,
+            moves: game.history.length, players: numPlayers,
             canUndo, exploded,
             onUndo: game.undo,
             onToggleExplode: () => setExploded((x) => !x),

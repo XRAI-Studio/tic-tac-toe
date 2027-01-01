@@ -50,12 +50,14 @@ Pages, "Deploy from a branch", branch `gh-pages`). The app uses a hash router an
 AR uses WebXR, the browser's standard way to reach a headset's cameras, hand tracking and room
 map, so there is no app to install and it is the same game with the same rules and AI.
 
-| To do this | Do this |
-|---|---|
-| Place a piece | Pinch thumb and finger inside a square, or point at it and pinch. With controllers, use the trigger |
-| Move or turn the board | Pinch the light bar in front and move your hand. Near a table it settles on the top, if the headset has mapped the room |
-| Resize it | Pinch the bar with both hands and pull apart |
-| Bring it back in front of you | Hold the Meta button to re-centre |
+| To do this | With your hands | With controllers |
+|---|---|---|
+| Place a piece | Pinch inside a square, or point at it and pinch | Point at it and pull the trigger |
+| Take a move back | Pinch the big Undo button | Undo button, or A or X |
+| Move the board | Pinch the light bar in front and move your hand. Near a table it settles on the top, if the headset has mapped the room | Hold the trigger on the light bar |
+| Turn it | Turn your hand while holding the bar | Thumbstick left or right |
+| Resize it | Pinch the bar with both hands and spread them | Smaller and Bigger buttons, thumbstick up or down, or the bar with both triggers |
+| Bring it back in front of you | Hold the Meta button to re-centre | The same |
 
 The "Play in AR" button shows only where the browser reports AR support. AR needs https, or
 `localhost`. The code is in `frontend/src/components/ar/`, and is downloaded only on such devices.
