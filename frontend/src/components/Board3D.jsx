@@ -18,7 +18,7 @@ function FramedCamera({ N, resetToken, covered }) {
     const { dist, fov, shift } = cameraFraming(N, width, height, covered);
     controls?.reset?.();
     // Looking down at about 30 degrees keeps every level's floor in view, and standing only a
-    // little to the side keeps an X looking like an X rather than a plus.
+    // little to the side keeps the long spikes of a star looking like an X.
     camera.position.set(0.32, 0.52, 0.79).normalize().multiplyScalar(dist);
     camera.up.set(0, 1, 0);
     camera.fov = fov;

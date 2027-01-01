@@ -46,9 +46,9 @@ export function traySize(N) {
   return N * boardSpec(N).step;
 }
 
-/** Marks lie on their tile like pieces on a table: this is the middle of a mark. */
+/** Marks stand on their tile like pieces on a table: this is the middle of a mark. */
 export function markCenterY(N) {
-  return TILE_THICKNESS / 2 + boardSpec(N).mark * 0.3;
+  return TILE_THICKNESS / 2 + boardSpec(N).mark;
 }
 
 /** "Level 2 · Row 1 · Col 3" */

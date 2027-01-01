@@ -5,7 +5,7 @@ A 3D tic-tac-toe game that runs entirely in the browser. Play it at
 
 - **Boards**: Classic 3×3×3 (27 cells, 49 winning lines) and Extended 4×4×4 (64 cells, 76 lines)
 - **Modes**: pass-and-play for 2 or 3 players, or an AI opponent (Easy, Medium, Hard with alpha-beta pruning)
-- **3D**: react-three-fiber canvas with drag-rotate and scroll-zoom. Each level is its own see-through tray with a colour and an L-number, pieces lie on their squares, and pointing at a square names it ("Level 2 · Row 1 · Col 3") and lights its row, column and stack
+- **3D**: react-three-fiber canvas with drag-rotate and scroll-zoom. Each level is its own see-through tray with a colour and an L-number, pieces (a spiky star, an orb and, for a third player, a pyramid) stand on their squares, and pointing at a square names it ("Level 2 · Row 1 · Col 3") and lights its row, column and stack
 - **Level map**: every level drawn flat beside the board, for a sure answer whichever way the board is turned
 - **AR on Meta Quest**: open the game in the headset's own browser, start a match and press "Play in AR". The board stands in your real room at table size
 - **Extras**: undo (local games), auto-save and resume, Daily Cube challenge, shareable replays, sound effects, dark and light themes

@@ -80,7 +80,7 @@ const Cell = memo(function Cell({
             playerId={value !== null ? value : currentPlayer}
             size={mark}
             opacity={ghost ? 0.5 : dim || faded ? 0.28 : 1}
-            glow={isWinning ? 1.6 : 0.55}
+            glow={isWinning ? 1.1 : 0.3}
           />
         </group>
       )}
@@ -143,7 +143,7 @@ function WinLine({ N, cells, color, spread, anchor }) {
 }
 
 /**
- * The board itself: one see-through tray per level, pieces lying on their tiles, and a guide
+ * The board itself: one see-through tray per level, pieces standing on their tiles, and a guide
  * that names the tile being pointed at. Needs lights and a camera from whoever draws it.
  *
  * hovered / onHover are optional: pass a state value and its setter to share the pointed-at

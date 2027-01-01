@@ -105,7 +105,8 @@ test("draws a won game and the levels gliding apart", async () => {
   );
   await r.advanceFrames(30, 0.016);
   expect(r.scene.findAll((n) => n.instance.geometry?.type === "TubeGeometry")).toHaveLength(1);
-  expect(r.scene.findAll((n) => n.instance.geometry?.type === "TorusGeometry")).toHaveLength(3);
+  expect(r.scene.findAll((n) => n.instance.geometry?.type === "SphereGeometry")).toHaveLength(3); // orbs
+  expect(r.scene.findAll((n) => n.instance.geometry?.attributes?.position?.count === 216)).toHaveLength(1); // the star
   expect(r.scene.findAll((n) => n.instance.geometry?.type === "ConeGeometry")).toHaveLength(1);
   await r.unmount();
 });

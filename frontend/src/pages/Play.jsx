@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 
 const PLAYER_NAMES = ["Blue", "Red", "Green"];
-const MARK_SYMBOL  = ["╳", "⚫", "▲"];
+const MARK_SYMBOL  = ["★", "●", "▲"]; // star, orb, pyramid
 // Pixels of the phone layout hidden behind its top bar and its level/action bars.
 const MOBILE_COVERED = { top: 52, bottom: 190 };
 const HUMAN_ID = 0;
