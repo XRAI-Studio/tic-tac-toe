@@ -125,8 +125,8 @@ export function useGameState({ N, mode, isAI, difficulty, numPlayers, user, resu
     share.setCopied(false);
     recordedRef.current = false;
     startedAtRef.current = Date.now();
-    if (user) api.delete("/games/saved").catch(() => {});
-  }, [commit, user, share, recordedRef]);
+    if (user && !isAI) api.delete("/games/saved").catch(() => {});
+  }, [commit, user, isAI, share, recordedRef]);
 
   return {
     board, history, turn, result, aiThinking,

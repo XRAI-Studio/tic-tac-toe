@@ -21,15 +21,31 @@ export function arMetrics(N) {
   };
 }
 
+const BAR_LIFT = 0.05;       // squares this far above whatever the board stands on
+const BAR_GAP = 0.075;       // from the edge of the squares to the light bar
+const PANEL_GAP = 0.095;     // from the bar to the panel
+
+/** Room for a board look: how far the squares are lifted so that the frame's foot stands on the
+ *  table, where the light bar and the panel go so that they are clear of it, and how much
+ *  further away to start so that the panel is no closer to the player's face.
+ *  frame: an entry of boardLooks.js. The plain board gets the numbers it always had. */
+export function arStand(N, { foot, reach }) {
+  const { scale, width } = arMetrics(N);
+  const lift = Math.max(BAR_LIFT, foot * scale + 0.012);
+  const gap = Math.max(BAR_GAP, reach * scale + 0.03);
+  const bar = width / 2 + gap;
+  return { lift, bar, panel: bar + PANEL_GAP, back: gap - BAR_GAP, drop: lift - BAR_LIFT };
+}
+
 /** Where to stand the board when AR starts: in front of the player, facing them. Looking
- *  straight up or down still gives a usable direction. */
-export function placeInFront(eye, look) {
+ *  straight up or down still gives a usable direction. `back` and `drop` come from arStand. */
+export function placeInFront(eye, look, { back = 0, drop = 0 } = {}) {
   const flat = Math.hypot(look.x, look.z);
   const dir = flat > 0.05 ? { x: look.x / flat, z: look.z / flat } : { x: 0, z: -1 };
   return {
-    x: eye.x + dir.x * VIEW_DISTANCE,
-    y: Math.max(eye.y - BELOW_EYES, LOWEST_FOOT),
-    z: eye.z + dir.z * VIEW_DISTANCE,
+    x: eye.x + dir.x * (VIEW_DISTANCE + back),
+    y: Math.max(eye.y - BELOW_EYES - drop, LOWEST_FOOT),
+    z: eye.z + dir.z * (VIEW_DISTANCE + back),
     turn: Math.atan2(-dir.x, -dir.z),
   };
 }

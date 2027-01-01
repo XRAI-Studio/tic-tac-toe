@@ -1,6 +1,6 @@
 import { cellNotation, idx } from "./logic";
 import {
-  LEVEL_TINTS, boardSpec, cameraFraming, cellName, guideFor, levelY, tileCenter, traySize,
+  LEVEL_TINTS, ZOOM_LIMIT, boardSpec, cameraFraming, cellName, guideFor, levelY, tileCenter, traySize,
 } from "./boardLayout";
 
 describe.each([3, 4])("a %i-level board", (N) => {
@@ -48,8 +48,8 @@ describe.each([3, 4])("a %i-level board", (N) => {
     const wide = cameraFraming(N, 1440, 800);
     const phone = cameraFraming(N, 390, 788, { top: 52, bottom: 190 });
     expect(phone.dist).toBeGreaterThan(wide.dist);
-    expect(phone.dist).toBeLessThan(45); // the zoom limit set in Board3D
-    expect(cameraFraming(N, 667, 319, { top: 52, bottom: 190 }).dist).toBeLessThan(45);
+    expect(phone.dist).toBeLessThan(ZOOM_LIMIT);
+    expect(cameraFraming(N, 667, 319, { top: 52, bottom: 190 }).dist).toBeLessThan(ZOOM_LIMIT);
     expect(wide.shift).toBe(0);
     expect(phone.shift).toBe(69);
   });

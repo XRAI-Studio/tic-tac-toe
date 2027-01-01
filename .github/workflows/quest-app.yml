@@ -94,7 +94,9 @@ jobs:
   # Only this job can write to the repository, and it runs no project code.
   keep:
     needs: [studio, app]
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # Only from the branch the store files are made from, so that another open pull request
+    # never replaces them.
+    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'meta-store')
     runs-on: ubuntu-latest
     permissions:
       contents: write

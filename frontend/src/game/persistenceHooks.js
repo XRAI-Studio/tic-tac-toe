@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import api from "../api";
 import { emptyBoard } from "./logic";
+import { webAddress } from "../lib/webAddress";
 
 const AUTOSAVE_DELAY_MS = 600;
 const HUMAN_ID = 0;
@@ -55,7 +56,7 @@ export function useAutoSave({ user, isAI, result, N, mode, history }) {
   }, [history, user, isAI, result, N, mode]);
 }
 
-/** Records the finished game and clears the saved slot. Idempotent via internal ref. */
+/** Records the finished game and clears the saved slot, which only games between friends use. Idempotent via internal ref. */
 export function useGameRecorder({ user, isAI, result, N, mode, history, startedAtRef }) {
   const recordedRef = useRef(false);
   const entry = useRef(null); // the saved record of this match, once there is one
@@ -85,7 +86,7 @@ export function useGameRecorder({ user, isAI, result, N, mode, history, startedA
       moves: history.length,
       duration_ms: Date.now() - startedAtRef.current,
     }).then(({ data }) => data?.game_id).catch((err) => debug("[game] record failed:", err?.message));
-    api.delete("/games/saved").catch(() => {});
+    if (!isAI) api.delete("/games/saved").catch(() => {});
   }, [result, user, isAI, N, mode, history.length, startedAtRef]);
 
   return { recordedRef, unrecord };
@@ -124,7 +125,7 @@ export function useShareReplay({ N, mode, isAI, history, result, user }) {
       const { data } = await api.post("/replays", payload);
       // The whole replay is encoded into replay_id (no server store), so the
       // share link is a self-contained hash route that opens on any device.
-      const url = `${window.location.origin}${window.location.pathname}#/replay/${data.replay_id}`;
+      const url = `${webAddress()}#/replay/${data.replay_id}`;
       setShareUrl(url);
 
       const shareData = {

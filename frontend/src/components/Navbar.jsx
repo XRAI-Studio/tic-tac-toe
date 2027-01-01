@@ -3,6 +3,7 @@ import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { useTheme } from "../contexts/ThemeContext";
 import { useSound } from "../contexts/SoundContext";
+import DesktopButtons from "./DesktopButtons";
 import { Cuboid, User, Sun, Moon, Volume2, VolumeX, Menu, X } from "lucide-react";
 
 export default function Navbar() {
@@ -63,6 +64,8 @@ export default function Navbar() {
             )}
             <span className="font-mono text-xs text-white" data-testid="nav-user-name">{user?.name || "Player"}</span>
           </button>
+
+          <DesktopButtons />
 
           {/* Mobile hamburger */}
           <button

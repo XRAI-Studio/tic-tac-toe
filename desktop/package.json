@@ -1,0 +1,23 @@
+{
+  "name": "cube3-desktop",
+  "productName": "Cube3",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Windows version of Cube3, 3D Tic-Tac-Toe",
+  "main": "src/main.js",
+  "scripts": {
+    "prepare-game": "node scripts/prepare.js",
+    "start": "npm run prepare-game && electron stage",
+    "package": "npm run prepare-game && node scripts/package.js",
+    "test": "node --test test/unit.test.js",
+    "smoke": "node test/smoke.js"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "@fontsource/ibm-plex-mono": "6.0.2",
+    "@fontsource/orbitron": "6.0.0",
+    "@fontsource/outfit": "6.0.1",
+    "electron": "45.8.3",
+    "playwright-core": "1.66.1"
+  }
+}
