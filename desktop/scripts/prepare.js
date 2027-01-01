@@ -23,7 +23,7 @@ const WINDOW_STYLE = `
 ::-webkit-scrollbar-thumb{background:rgba(43,79,255,.35);border-radius:5px}
 ::-webkit-scrollbar-thumb:hover{background:rgba(43,79,255,.6)}
 html{background:var(--cube-bg)}
-[data-testid="main-navbar"]{margin-bottom:-1px}
+html:has([data-testid="play-screen"]){overflow:hidden}
 `;
 
 /** Takes the Google Fonts links out of the page and points it at the fonts shipped with it. */

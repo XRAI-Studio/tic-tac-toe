@@ -15,7 +15,7 @@ const profile = fs.mkdtempSync(path.join(os.tmpdir(), "cube3-smoke-"));
 const extra = (process.env.SMOKE_ARGS || "").split(" ").filter(Boolean);
 const appFolder = process.env.SMOKE_APP ? [path.resolve(process.env.SMOKE_APP)] : [];
 
-async function open() {
+async function open({ shrink = false } = {}) {
   const app = await _electron.launch({ executablePath: program, args: [...appFolder, `--user-data-dir=${profile}`, ...extra], timeout: 60000 });
   const page = await app.firstWindow();
   const problems = [];
@@ -24,6 +24,15 @@ async function open() {
   page.on("console", (m) => { if (m.type() === "error") problems.push(m.text()); });
   page.on("request", (r) => { if (!/^(app|data|blob|devtools):/.test(r.url())) outside.push(r.url()); });
   await page.getByTestId("main-navbar").waitFor({ timeout: 60000 });
+  // The test tool's clicks miss when the page is drawn smaller, as the window does on a low
+  // screen like the test machine's. So that is switched off here and checked on its own below.
+  if (!shrink) {
+    await app.evaluate(({ BrowserWindow }) => {
+      const w = BrowserWindow.getAllWindows()[0];
+      w.removeAllListeners("resize");
+      w.webContents.setZoomFactor(1);
+    });
+  }
   return { app, page, problems, outside };
 }
 
@@ -98,18 +107,6 @@ async function main() {
   await page.waitForTimeout(1000);
   await shot(page, "5-two-players");
 
-  // A small laptop: the tallest panel must still be wholly on screen
-  await app.evaluate(({ BrowserWindow }) => {
-    const w = BrowserWindow.getAllWindows()[0];
-    w.unmaximize();
-    w.setContentSize(1093, 560);
-  });
-  await page.waitForTimeout(1000);
-  const panel = await page.getByTestId("level-picker").boundingBox();
-  const inside = await page.evaluate(() => window.innerHeight);
-  assert.ok(panel.y + panel.height <= inside, `the level map ends at ${panel.y + panel.height} of ${inside}`);
-  await shot(page, "5b-small-laptop");
-
   const full = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isFullScreen());
   await page.getByTestId("desktop-fullscreen").click();
   await page.waitForTimeout(1500);
@@ -142,6 +139,21 @@ async function main() {
   await app.close();
   assert.deepEqual(outside, []);
   assert.deepEqual(problems, []);
+
+  // A small laptop: the tallest side panel must still be wholly on screen
+  ({ app, page } = await open({ shrink: true }));
+  await page.evaluate(() => { window.location.hash = "#/play?size=4&mode=local_3p"; });
+  await app.evaluate(({ BrowserWindow }) => {
+    const w = BrowserWindow.getAllWindows()[0];
+    w.unmaximize();
+    w.setContentSize(1000, 560);
+  });
+  await page.waitForTimeout(2000);
+  const panel = await page.getByTestId("level-picker").boundingBox();
+  const inside = await page.evaluate(() => window.innerHeight);
+  assert.ok(panel.y + panel.height <= inside, `the level map ends at ${panel.y + panel.height} of ${inside}`);
+  await shot(page, "7-small-laptop");
+  await app.close();
   console.log("All checks passed");
 }
 
