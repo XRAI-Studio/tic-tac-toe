@@ -4,7 +4,8 @@ import { IfInSessionMode, XR, createXRStore, useXR, useXRStore } from "@react-th
 import { Handle, HandleTarget } from "@react-three/handle";
 import * as THREE from "three";
 import { SIZE_LIMITS, SIZE_STEP, clampSize, hintFor, stickChange, undoHeld } from "../../game/arControls";
-import { arMetrics, placeInFront, surfaceUnder } from "../../game/arLayout";
+import { arMetrics, arStand, placeInFront, surfaceUnder } from "../../game/arLayout";
+import { lookById } from "../../game/boardLooks";
 import BoardScene, { BoardLights } from "../board/BoardScene";
 import { LabelPlate } from "../board/Label";
 import { isQuestApp } from "../../quest/isQuestApp";
@@ -32,7 +33,6 @@ const store = createXRStore({
   enterGrantedSession: false,
 });
 
-const BAR_LIFT = 0.05;
 
 /** Real flat surfaces the headset knows about, in room coordinates. Empty unless the player
  *  has set up their room and allowed the page to use it; the board then simply floats. */
@@ -82,7 +82,9 @@ const MENU_STEP = { x: 0.092, y: 0.044 };
 /** The headset app's choices, in rows of buttons. There is no flat page to go back to in the
  *  app, so everything a player can choose has to be reachable here. */
 function Menu({ position, title, rows, onQuit }) {
-  const top = 0.03; // the title is where the turn sign was, so the light bar stays in view
+  // The title is where the turn sign was, so the light bar stays in view. Past three rows it
+  // moves up, so that the last one doesn't sink into a table.
+  const top = 0.03 + Math.max(0, rows.length - 3) * 0.03;
   return (
     <group position={position} rotation={[-Math.PI / 4, 0, 0]}>
       <LabelPlate text={title} position={[0, top, 0]} height={0.034} background="rgba(5,5,10,0.9)" color="#FFFFFF" />
@@ -103,11 +105,11 @@ function Menu({ position, title, rows, onQuit }) {
 /** Whose turn it is, and the buttons, on a small panel tilted up at the player. Undo is the
  *  big one: a piece in the wrong square has to be easy to take back. Size buttons are for
  *  controllers only, since two hands on the bar are easier when there is nothing in them. */
-function Panel({ position, status, hint, controllers, canUndo, exploded, menu, onUndo, onToggleExplode, onNewGame, onMenu, onResize }) {
+function Panel({ position, status, hint, controllers, canUndo, exploded, menu, look, onUndo, onToggleExplode, onNewGame, onMenu, onLook, onResize }) {
   const xr = useXRStore();
   const leave = () => xr.getState().session?.end();
   if (menu) return <Menu position={position} {...menu} onQuit={leave} />;
-  const row = controllers ? -0.043 : -0.065;
+  const row = controllers || onLook ? -0.043 : -0.065;
   return (
     <group position={position} rotation={[-Math.PI / 4, 0, 0]}>
       <LabelPlate text={status.text} position={[0, 0.03, 0]} height={0.04} background="rgba(5,5,10,0.9)" color="#FFFFFF" border={status.color} />
@@ -127,6 +129,9 @@ function Panel({ position, status, hint, controllers, canUndo, exploded, menu, o
           <PanelButton label="+ Bigger" x={0.082} y={-0.087} onPress={() => onResize(SIZE_STEP)} />
         </>
       )}
+      {onLook && (controllers
+        ? <PanelButton label="Look" x={0.174} y={-0.087} onPress={onLook} />
+        : <PanelButton label={`Look: ${lookById(look).label}`} x={0.082} y={-0.087} width={0.268} onPress={onLook} />)}
     </group>
   );
 }
@@ -140,7 +145,8 @@ export function Tabletop({ scene, panel }) {
   const xr = useXRStore();
   const visibility = useXR((s) => s.visibilityState);
   const room = useXR((s) => s.originReferenceSpace);
-  const { scale, width } = arMetrics(scene.N);
+  const { scale } = arMetrics(scene.N);
+  const stand = arStand(scene.N, lookById(scene.look));
   // Follows what the player is holding, also when they put the controllers down mid-game.
   const inputs = useXR((s) => s.inputSourceStates);
   const controllers = useMemo(() => inputs.filter((i) => i.type === "controller"), [inputs]);
@@ -193,7 +199,7 @@ export function Tabletop({ scene, panel }) {
       if (!pose) return; // tracking has not started yet; try again next frame
       const { position, orientation: o } = pose.transform;
       const look = new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion(o.x, o.y, o.z, o.w));
-      const spot = placeInFront(position, look);
+      const spot = placeInFront(position, look, stand);
       group.position.set(spot.x, spot.y, spot.z);
       group.rotation.set(0, spot.turn, 0, "YXZ");
       group.visible = true;
@@ -209,7 +215,7 @@ export function Tabletop({ scene, panel }) {
 
   return (
     <HandleTarget ref={rig}>
-      <group position={[0, BAR_LIFT, 0]} scale={scale}>
+      <group position={[0, stand.lift, 0]} scale={scale}>
         <BoardScene {...scene} anchor="bottom" theme="dark" pickOn="press" />
       </group>
       <Handle
@@ -227,7 +233,7 @@ export function Tabletop({ scene, panel }) {
         }}
       >
         <mesh
-          position={[0, 0.015, width / 2 + 0.075]}
+          position={[0, 0.015, stand.bar]}
           onPointerOver={() => setBarHot(true)}
           onPointerOut={() => setBarHot(false)}
         >
@@ -236,8 +242,9 @@ export function Tabletop({ scene, panel }) {
         </mesh>
       </Handle>
       <Panel
-        position={[0, 0.05, width / 2 + 0.17]}
+        position={[0, 0.05, stand.panel]}
         {...panel}
+        look={scene.look}
         controllers={controllers.length > 0}
         hint={hintFor({ moves: panel.moves, players: panel.players, controllers: controllers.length > 0, resized })}
         onResize={resize}

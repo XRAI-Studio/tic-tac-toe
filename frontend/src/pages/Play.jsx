@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import Board3D from "../components/Board3D";
 import LevelMap from "../components/LevelMap";
+import LookPicker from "../components/LookPicker";
 import ARGate from "../components/ar/ARGate";
 import { cellNotation, PLAYER_COLORS } from "../game/logic";
 import { LEVEL_TINTS } from "../game/boardLayout";
@@ -11,6 +12,7 @@ import { useSound } from "../contexts/SoundContext";
 import { useTheme } from "../contexts/ThemeContext";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { useArSupport } from "../hooks/useArSupport";
+import { useBoardLook } from "../hooks/useBoardLook";
 import api from "../api";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -72,7 +74,7 @@ function PlayerPanel({ N, mode, numPlayers, turn, isAI, aiThinking, difficulty, 
   );
 }
 
-function ControlsPanel({ onEnterAR, exploded, onResetView, onToggleExplode, onReset }) {
+function ControlsPanel({ onEnterAR, exploded, look, onLook, onResetView, onToggleExplode, onReset }) {
   return (
     <div className="absolute top-4 right-4 z-30 flex flex-col gap-2" data-testid="controls-panel">
       {onEnterAR && (
@@ -92,6 +94,7 @@ function ControlsPanel({ onEnterAR, exploded, onResetView, onToggleExplode, onRe
       <Link to="/lobby" className="glass rounded px-3 py-2 text-xs text-slate-200 hover:text-[#2B4FFF] transition flex items-center gap-2" data-testid="back-lobby-btn">
         <Home className="w-3.5 h-3.5" /> Lobby
       </Link>
+      <LookPicker look={look} onChange={onLook} className="glass rounded p-2 w-[150px]" />
     </div>
   );
 }
@@ -459,6 +462,7 @@ function PlayInner({ N, mode, isAI, difficulty, numPlayers, user, resume, sound,
   const [activeLevel, setActiveLevel] = useState(null);
   const [hovered, setHovered]         = useState(null);
   const { theme } = useTheme();
+  const [look, setLook, stepLook]     = useBoardLook();
   // AR: `enterAR` appears once the headset part has loaded and can be started by a press.
   const arSupported = useArSupport();
   const [arFailed, setArFailed]   = useState(false);
@@ -541,6 +545,7 @@ function PlayInner({ N, mode, isAI, difficulty, numPlayers, user, resume, sound,
           activeLevel={activeLevel}
           lastMove={lastMove}
           theme={theme}
+          look={look}
           hovered={hovered}
           onHover={setHovered}
           covered={isMobile ? MOBILE_COVERED : undefined}
@@ -552,7 +557,7 @@ function PlayInner({ N, mode, isAI, difficulty, numPlayers, user, resume, sound,
         <ARGate
           scene={{
             N, board: game.board, currentPlayer: currentPlayer ?? 0, onPlay: game.play, winningLine,
-            disabled, exploded, lastMove, hovered, onHover: setHovered,
+            disabled, exploded, lastMove, look, hovered, onHover: setHovered,
             activeLevel: null, // the AR panel has no level picker, so a focus must not follow you in
           }}
           panel={{
@@ -562,6 +567,7 @@ function PlayInner({ N, mode, isAI, difficulty, numPlayers, user, resume, sound,
             onUndo: game.undo,
             onToggleExplode: () => setExploded((x) => !x),
             onNewGame,
+            onLook: stepLook,
           }}
           onReady={onArReady}
           onPresenting={setInAR}
@@ -591,6 +597,8 @@ function PlayInner({ N, mode, isAI, difficulty, numPlayers, user, resume, sound,
           <ControlsPanel
             onEnterAR={onEnterAR}
             exploded={exploded}
+            look={look}
+            onLook={setLook}
             onResetView={onResetView}
             onToggleExplode={() => setExploded((x) => !x)}
             onReset={onNewGame}
@@ -667,6 +675,7 @@ function PlayInner({ N, mode, isAI, difficulty, numPlayers, user, resume, sound,
               <Link to="/leaderboard" className="tap-target rounded border border-[#2B4FFF]/20 text-slate-200 hover:text-[#2B4FFF] transition flex items-center justify-center gap-2 text-xs font-heading uppercase tracking-wider">
                 <Trophy className="w-4 h-4" /> Leaderboard
               </Link>
+              <LookPicker look={look} onChange={setLook} className="col-span-2 mt-2" />
             </div>
           </MobileSheet>
 
