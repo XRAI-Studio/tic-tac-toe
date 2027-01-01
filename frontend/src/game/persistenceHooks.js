@@ -11,7 +11,7 @@ const debug = (...a) => {
   if (process.env.NODE_ENV !== "production") console.debug(...a);
 };
 
-function rebuildBoard(N, moves) {
+export function rebuildBoard(N, moves) {
   const b = emptyBoard(N);
   for (const m of (moves || [])) b[m.flat] = m.player;
   return b;
@@ -58,6 +58,16 @@ export function useAutoSave({ user, isAI, result, N, mode, history }) {
 /** Records the finished game and clears the saved slot. Idempotent via internal ref. */
 export function useGameRecorder({ user, isAI, result, N, mode, history, startedAtRef }) {
   const recordedRef = useRef(false);
+  const entry = useRef(null); // the saved record of this match, once there is one
+
+  /** Takes the finished match out of the records again, because its last move was undone. */
+  const unrecord = useCallback(() => {
+    recordedRef.current = false;
+    const saved = entry.current;
+    entry.current = null;
+    saved?.then((id) => id && api.delete(`/games/${id}`))
+      .catch((err) => debug("[game] unrecord failed:", err?.message));
+  }, []);
 
   useEffect(() => {
     if (!result || recordedRef.current || !user) return;
@@ -68,17 +78,17 @@ export function useGameRecorder({ user, isAI, result, N, mode, history, startedA
     else if (isAI)      myResult = result.winner === HUMAN_ID ? "win" : "loss";
     else                myResult = "win";
 
-    api.post("/games/record", {
+    entry.current = api.post("/games/record", {
       board_size: N,
       mode,
       result: myResult,
       moves: history.length,
       duration_ms: Date.now() - startedAtRef.current,
-    }).catch((err) => debug("[game] record failed:", err?.message));
+    }).then(({ data }) => data?.game_id).catch((err) => debug("[game] record failed:", err?.message));
     api.delete("/games/saved").catch(() => {});
   }, [result, user, isAI, N, mode, history.length, startedAtRef]);
 
-  return { recordedRef };
+  return { recordedRef, unrecord };
 }
 
 /** Owns the share-replay flow: native OS share sheet on mobile/PWA, clipboard fallback elsewhere. */

@@ -53,7 +53,7 @@ function readSurfaces(planes, frame, room) {
     .filter(Boolean);
 }
 
-function PanelButton({ label, x, y = -0.045, onPress, disabled, selected }) {
+function PanelButton({ label, x, y, width = 0.084, height = 0.036, color = "#121822", onPress, disabled, selected }) {
   const [over, setOver] = useState(false);
   return (
     <group position={[x, y, 0]}>
@@ -62,13 +62,13 @@ function PanelButton({ label, x, y = -0.045, onPress, disabled, selected }) {
         onPointerOver={() => setOver(true)}
         onPointerOut={() => setOver(false)}
       >
-        <boxGeometry args={[0.084, 0.036, 0.008]} />
-        <meshBasicMaterial color={(over || selected) && !disabled ? "#2B4FFF" : "#121822"} transparent opacity={disabled ? 0.35 : 0.92} />
+        <boxGeometry args={[width, height, 0.008]} />
+        <meshBasicMaterial color={(over || selected) && !disabled ? "#4A68FF" : color} transparent opacity={disabled ? 0.35 : 0.92} />
       </mesh>
       <LabelPlate
         text={label}
         position={[0, 0, 0.006]}
-        height={0.024}
+        height={height * 0.67}
         background="rgba(0,0,0,0)"
         color={disabled ? "#64748B" : "#FFFFFF"}
       />
@@ -110,10 +110,14 @@ function Panel({ position, status, hint, canUndo, exploded, menu, onUndo, onTogg
       {hint && (
         <LabelPlate text={hint} position={[0, -0.005, 0]} height={0.022} background="rgba(5,5,10,0.75)" color="#CBD5E1" />
       )}
-      <PanelButton label="Undo" x={-0.138} disabled={!canUndo} onPress={onUndo} />
-      <PanelButton label={exploded ? "Stack" : "Spread"} x={-0.046} onPress={onToggleExplode} />
-      <PanelButton label="New game" x={0.046} onPress={onNewGame} />
-      <PanelButton label={onMenu ? "Menu" : "Exit AR"} x={0.138} onPress={onMenu || leave} />
+      {/* Undo is the big one: a pinch in the wrong square has to be easy to take back. */}
+      <PanelButton
+        label="Undo" x={0} y={-0.055} width={0.268} height={0.052}
+        color={canUndo ? "#2B4FFF" : undefined} disabled={!canUndo} onPress={onUndo}
+      />
+      <PanelButton label={exploded ? "Stack" : "Spread"} x={-0.092} y={-0.106} onPress={onToggleExplode} />
+      <PanelButton label="New game" x={0} y={-0.106} onPress={onNewGame} />
+      <PanelButton label={onMenu ? "Menu" : "Exit AR"} x={0.092} y={-0.106} onPress={onMenu || leave} />
     </group>
   );
 }

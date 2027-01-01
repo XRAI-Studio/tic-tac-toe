@@ -8,7 +8,8 @@ A 3D tic-tac-toe game that runs entirely in the browser. Play it at
 - **3D**: react-three-fiber canvas with drag-rotate and scroll-zoom. Each level is its own see-through tray with a colour and an L-number, pieces (a spiky star, an orb and, for a third player, a pyramid) stand on their squares, and pointing at a square names it ("Level 2 · Row 1 · Col 3") and lights its row, column and stack
 - **Level map**: every level drawn flat beside the board, for a sure answer whichever way the board is turned
 - **AR on Meta Quest**: open the game in the headset's own browser, start a match and press "Play in AR". The board stands in your real room at table size
-- **Extras**: undo (local games), auto-save and resume, Daily Cube challenge, shareable replays, sound effects, dark and light themes
+- **Undo**: a large button beside the board, in AR, or Ctrl+Z. Against the computer it takes back your move and its reply, and it also works after a game has ended. The Daily Cube has no undo, because it is scored on moves
+- **Extras**: auto-save and resume, Daily Cube challenge, shareable replays, sound effects, dark and light themes
 
 ## No backend
 

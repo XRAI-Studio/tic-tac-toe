@@ -92,7 +92,7 @@ export default function QuestApp() {
           panel={{
             status: statusFor(match, PLAYER_COLORS),
             hint: match.history.length < match.numPlayers ? "Pinch a square to play. Grab the bar to move the board." : null,
-            canUndo: !match.isAI && !match.result && match.history.length > 0,
+            canUndo: match.canUndo,
             exploded, menu,
             onUndo: match.undo,
             onToggleExplode: () => setExploded((x) => !x),
