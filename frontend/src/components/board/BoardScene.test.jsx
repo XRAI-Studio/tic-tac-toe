@@ -139,3 +139,30 @@ test("only a headset gets the tall space to pinch in, and only a piece gets a sh
   expect(named(r, "reach")).toHaveLength(27);
   await r.unmount();
 });
+
+test("a board look draws the pieces itself, and the squares still answer", async () => {
+  const onPlay = jest.fn();
+  const board = emptyBoard(3);
+  board[4] = 0;
+  board[9] = 1;
+  const show = (look) => <Harness N={3} board={board} onPlay={onPlay} look={look} scenery={false} />;
+  const r = await ReactThreeTestRenderer.create(show("plain"));
+  const squares = hitBoxes(r);
+  // Looked up in the scene itself, because the test page's own search stops at ready-made art.
+  const count = (wanted) => { let n = 0; r.scene.instance.traverseVisible((o) => { if (wanted(o)) n += 1; }); return n; };
+  const plainOrbs = () => count((o) => o.geometry?.type === "SphereGeometry");
+  const art = () => count((o) => o.isInstancedMesh);
+  expect([plainOrbs(), art()]).toEqual([1, 0]);
+
+  await r.update(show("bamboo"));
+  await ReactThreeTestRenderer.act(async () => { await import("../../looks"); await new Promise((done) => setTimeout(done)); });
+  await r.advanceFrames(3, 0.016);
+  expect(plainOrbs()).toBe(0);
+  expect(art()).toBeGreaterThan(4);
+  await r.fireEvent(squares[7], "click", { pointerId: 1 });
+  expect(onPlay).toHaveBeenCalledWith(7);
+
+  await r.update(show("plain"));
+  expect([plainOrbs(), art()]).toEqual([1, 0]);
+  await r.unmount();
+});

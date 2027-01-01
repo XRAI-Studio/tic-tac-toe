@@ -69,20 +69,24 @@ export function guideFor(N, flat, target) {
   return null;
 }
 
+/** How far away the player may zoom: far enough that every window and look fits. */
+export const ZOOM_LIMIT = 60;
+
 /**
  * Camera distance and lens that fit the spread-out board, labels included, in any window.
  * `covered` is how many pixels of the window the on-screen bars hide at the top and bottom;
  * `shift` is how far to slide the picture up so the board sits centred in what is left.
+ * `room` is what a board look needs around the squares (see boardLooks.js).
  */
-export function cameraFraming(N, width, height, covered = { top: 0, bottom: 0 }) {
+export function cameraFraming(N, width, height, covered = { top: 0, bottom: 0 }, room = { side: 0, tall: 0 }) {
   const w = Math.max(width, 1);
   const h = Math.max(height, 1);
   const aspect = w / h;
   const fov = aspect < 0.6 ? 58 : aspect < 1 ? 50 : 42;
   const open = Math.max(h - covered.top - covered.bottom, h * 0.3);
   const halfTray = traySize(N) / 2;
-  const across = halfTray * 1.3 + 1.05;
-  const tall = levelY(N, N - 1, 1) + halfTray * 0.7;
+  const across = halfTray * 1.3 + 1.05 + room.side;
+  const tall = levelY(N, N - 1, 1) + halfTray * 0.7 + room.tall;
   const tan = Math.tan((fov * Math.PI) / 360);
   // Room is measured at the near edge of the board, where things look biggest.
   const dist = halfTray + Math.max(tall / (tan * (open / h)), across / (tan * aspect));
